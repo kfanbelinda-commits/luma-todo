@@ -10,8 +10,16 @@
     $('#inboxEnabledToggle').disabled = !value.inboxPath;
     $('#scanInbox').disabled = !value.inboxEnabled;
     $('#closeActionSelect').value = value.closeAction;
-    $('#hideButton').title = value.closeAction === 'edge' ? '贴边收起' : '隐藏到托盘';
-    $('#hideButton').setAttribute('aria-label', $('#hideButton').title);
+    const isMac = window.luma?.platform === 'darwin';
+    const hideOption = $('#closeActionSelect option[value="hide"]');
+    if (hideOption) hideOption.textContent = isMac ? '隐藏窗口' : '隐藏到托盘';
+    const closeTitle = value.closeAction === 'edge' ? '贴边收起' : (isMac ? '隐藏窗口' : '隐藏到托盘');
+    ['#hideButton', '#macHideButton', '#calendarHideButton'].forEach((selector) => {
+      const button = $(selector);
+      if (!button) return;
+      button.title = closeTitle;
+      button.setAttribute('aria-label', closeTitle);
+    });
     $('#localSettingsStatus').textContent = value.lastImport || '';
   }
   async function run(action) {

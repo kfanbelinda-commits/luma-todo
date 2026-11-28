@@ -15,6 +15,7 @@ function contributions(manifest) {
     panel:c.panel && {
       label:String(c.panel.label || manifest.name || manifest.id).slice(0,30),
       title:String(c.panel.title || manifest.name || manifest.id).slice(0,120),
+      ...(c.panel.window === true ? { window:true } : {}),
     },
     settings:Boolean(c.settings),
     dayMarks:Boolean(c.dayMarks),
@@ -199,6 +200,9 @@ function createPrivateExtensionManager({
     }
     const safeEntry = safeRelativePath(manifest.entry);
     if (!safeEntry || !Object.hasOwn(safeFiles, safeEntry)) throw new Error("扩展入口不存在");
+    if (contributions(manifest).panel?.window && !Object.hasOwn(safeFiles, "web/index.html")) {
+      throw new Error("扩展窗口入口不存在");
+    }
     return {
       manifest: {
         id: manifest.id,
@@ -244,7 +248,12 @@ function createPrivateExtensionManager({
   }
 
   function clearCache(target) {
-    for (const file of Object.keys(require.cache)) if (file.startsWith(target + path.sep)) delete require.cache[file];
+    const canonicalTarget = path.join(fs.realpathSync(path.dirname(target)), path.basename(target));
+    for (const file of Object.keys(require.cache)) {
+      if (file.startsWith(canonicalTarget + path.sep) || file.startsWith(target + path.sep)) {
+        delete require.cache[file];
+      }
+    }
   }
   function uninstall(id) {
     const target = pluginDirectory(id);
@@ -279,6 +288,10 @@ function createPrivateExtensionManager({
     uninstall,
     call,
     manifest,
+    windowRoot(id) {
+      return contributions(readManifest(id) || {}).panel?.window
+        ? path.join(pluginDirectory(id), 'web') : null;
+    },
     _test: { codeHash, parseAndDecryptPackage, safeRelativePath },
   };
 }

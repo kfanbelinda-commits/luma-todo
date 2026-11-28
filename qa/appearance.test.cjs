@@ -23,3 +23,44 @@ test('unknown and inherited palette names fall back safely', () => {
     assert.deepEqual(normalize({ palette, lightMode: false }), { palette: 'graphite', lightMode: false });
   }
 });
+
+test('macOS top-left close buttons, unified UI/date font stack, and category progress cleanup stay wired', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const root = path.resolve(__dirname, '..');
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const appJs = fs.readFileSync(path.join(root, 'src/app.js'), 'utf8');
+  const stylesCss = fs.readFileSync(path.join(root, 'src/styles.css'), 'utf8');
+  const graphiteCss = fs.readFileSync(path.join(root, 'src/theme-graphite.css'), 'utf8');
+  const palettesCss = fs.readFileSync(path.join(root, 'src/palettes.css'), 'utf8');
+
+  assert.match(html, /<header class="topbar drag-region">\s*<button id="macHideButton"/);
+  assert.match(html, /<header class="calendar-header drag-region">\s*<button id="calendarHideButton"/);
+  assert.equal(appJs.includes('class="project-progress"'), false);
+  assert.equal(appJs.includes('已完成 ${completed.length}'), true);
+  assert.match(stylesCss, /--ui-font:[^;]*-apple-system[^;]*PingFang SC/);
+  assert.match(graphiteCss, /font-family:\s*var\(--ui-font\)/);
+  assert.match(graphiteCss, /html\[data-platform="darwin"\]\s+#hideButton\s*\{\s*display:\s*none\s*!important;/);
+  assert.match(graphiteCss, /input\[type="date"\][\s\S]*font-family:\s*var\(--ui-font\)/);
+  assert.match(palettesCss, /\.task-date-label[\s\S]*font-weight:\s*500/);
+});
+
+test('LifeLog toggle, editor overflow containment, and LuckyDay compact header stay wired', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const root = path.resolve(__dirname, '..');
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const appJs = fs.readFileSync(path.join(root, 'src/app.js'), 'utf8');
+  const lifelogJs = fs.readFileSync(path.join(root, 'src/lifelog.js'), 'utf8');
+  const lifelogCss = fs.readFileSync(path.join(root, 'src/lifelog.css'), 'utf8');
+  const graphiteCss = fs.readFileSync(path.join(root, 'src/theme-graphite.css'), 'utf8');
+  const extWindowCjs = fs.readFileSync(path.join(root, 'main/private-extension-window.cjs'), 'utf8');
+
+  assert.match(html, /id="lifeLogEnabledToggle"/);
+  assert.match(appJs, /function applyLifeLogEnabled\(/);
+  assert.match(lifelogJs, /function setEnabled\(/);
+  assert.match(lifelogCss, /html\[data-lifelog="off"\]\s+\[data-calendar-view="lifelog"\]/);
+  assert.match(graphiteCss, /\.calendar-detail\s*\{[\s\S]*?overflow:\s*hidden;/);
+  assert.match(graphiteCss, /\.calendar-editor-body\s*\{[\s\S]*?overflow-y:\s*auto;/);
+  assert.match(extWindowCjs, /\.hd > h1, \.hd > p \{ display: none !important; \}/);
+});

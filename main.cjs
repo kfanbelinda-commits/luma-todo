@@ -15,7 +15,11 @@ const {
 const { parseGoogleTaskNotes, buildGoogleTaskNotes } = require('./main/google-task-notes.cjs');
 const { collectGoogleCalendarReads, classifyLumaDuplicates } = require('./main/google-sync-safety.cjs');
 const { createPrivateExtensionManager, isIsoDateKey } = require('./main/private-extensions.cjs');
+const { createPrivateExtensionWindows } = require('./main/private-extension-window.cjs');
+const { createMacGithubUpdater, readPublishRepo } = require('./main/mac-github-updater.cjs');
 const { syncExtensionEvents, isExtensionEvent } = require('./main/extension-calendar.cjs');
+const appleReminders = require('./main/apple-reminders-native.cjs');
+const { syncReminders } = require('./main/apple-reminders-sync.cjs');
 const path = require('path');
 const fs = require('fs');
 const http = require('http');
@@ -27,14 +31,20 @@ const DEMO_MODE = !app.isPackaged && process.argv.includes('--demo');
 const DEMO_RESET_MODE = DEMO_MODE && process.argv.includes('--demo-reset');
 const DEMO_RESET_LIFELOG = DEMO_MODE && (DEMO_RESET_MODE || process.argv.includes('--demo-reset-lifelog'));
 const ICLOUD_TEST_MODE = !app.isPackaged && process.argv.includes('--icloud-test');
+const IS_MAC = process.platform === 'darwin';
+const IS_WINDOWS = process.platform === 'win32';
 
 // Demo data stays isolated. The iCloud experiment deliberately uses the real
 // Luma userData so it can be tested against the user's actual Event database.
 // The normal single-instance lock prevents production and the experiment from
 // writing the same data file at the same time.
-if (process.platform === 'win32') {
+if (IS_WINDOWS) {
   const appDataName = DEMO_MODE ? 'luma-todo-demo' : 'luma-todo';
   app.setPath('userData', path.join(app.getPath('home'), 'AppData', 'Roaming', appDataName));
+} else if (IS_MAC) {
+  app.setName('Luma Todo');
+  const appDataName = DEMO_MODE ? 'Luma Todo Demo' : 'Luma Todo';
+  app.setPath('userData', path.join(app.getPath('appData'), appDataName));
 } else if (DEMO_MODE) {
   app.setPath('userData', `${app.getPath('userData')}-demo`);
 }
@@ -50,10 +60,12 @@ let isExpanded = false;
 let resizeSession = null;
 let compactBounds = null;
 let expandedBounds = null;
+let expandedCalendarWidth = null;
 let compactDisplayState = null;
 let expandedDisplayState = null;
 let updateCheckTimer = null;
 let autoUpdaterRef = null;
+let macUpdaterRef = null;
 let downloadedUpdateInfo = null;
 let updateCheckInFlight = null;
 let installPromptOpen = false;
@@ -82,6 +94,12 @@ const privateExtensions = createPrivateExtensionManager({
     if (!safeStorage.isEncryptionAvailable()) throw new Error('当前系统无法读取私人扩展授权');
     return safeStorage.decryptString(buffer);
   },
+});
+
+const privateExtensionWindows = createPrivateExtensionWindows(privateExtensions.windowRoot, async (draft) => {
+  await revealMainWindow();
+  if (!mainWindow || mainWindow.isDestroyed()) throw new Error('Luma 窗口不可用');
+  mainWindow.webContents.send('luckyday:calendar-draft', draft);
 });
 
 function dataPath() {
@@ -178,7 +196,7 @@ function windowHandleArgument() {
 }
 
 function runDesktopHostTransition(enabled) {
-  if (process.platform !== 'win32' || !mainWindow || mainWindow.isDestroyed()) return Promise.resolve(false);
+  if (!IS_WINDOWS || !mainWindow || mainWindow.isDestroyed()) return Promise.resolve(false);
   if (isDesktopHosted === Boolean(enabled)) return Promise.resolve(true);
   return new Promise((resolve) => {
     execFile(
@@ -217,7 +235,7 @@ function setDesktopHosted(enabled) {
 }
 
 function activateNativeWindow() {
-  if (process.platform !== 'win32' || !mainWindow || mainWindow.isDestroyed()) return Promise.resolve(false);
+  if (!IS_WINDOWS || !mainWindow || mainWindow.isDestroyed()) return Promise.resolve(false);
   return new Promise((resolve) => {
     execFile(
       'powershell.exe',
@@ -254,6 +272,17 @@ async function activateMainWindow() {
   if (!mainWindow || mainWindow.isDestroyed()) return;
   isExplicitlyHidden = false;
   cancelDesktopAttach();
+
+  if (!IS_WINDOWS) {
+    if (IS_MAC) {
+      app.show?.();
+      app.focus?.({ steal: true });
+    }
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.show();
+    mainWindow.focus();
+    return;
+  }
 
   // Always queue a detach. If a blur-triggered WorkerW attach is still running,
   // this waits for it and immediately detaches again instead of losing the click.
@@ -340,6 +369,7 @@ function ensureEdgeWindow() {
 function closeToPreference() {
   isExplicitlyHidden = true;
   cancelDesktopAttach();
+  privateExtensionWindows.hideAll();
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.hide();
   const st = localData.status();
   if (st.closeAction !== 'edge') {
@@ -368,7 +398,7 @@ function isTrustedEdgeSender(event) {
 }
 
 function scheduleDesktopAttach() {
-  if (process.env.LUMA_SCREENSHOT_DIR || isPinnedAlwaysOnTop || isDesktopHosted || isExplicitlyHidden) return;
+  if (!IS_WINDOWS || process.env.LUMA_SCREENSHOT_DIR || isPinnedAlwaysOnTop || isDesktopHosted || isExplicitlyHidden) return;
   cancelDesktopAttach();
   const requestId = desktopAttachRequestId;
   desktopAttachTimer = setTimeout(async () => {
@@ -399,7 +429,7 @@ async function setPinnedState(enabled) {
   isPinnedAlwaysOnTop = Boolean(enabled);
   cancelDesktopAttach();
   if (isPinnedAlwaysOnTop) {
-    await setDesktopHosted(false);
+    if (IS_WINDOWS) await setDesktopHosted(false);
     if (!mainWindow || mainWindow.isDestroyed()) return false;
     mainWindow.setAlwaysOnTop(true);
     mainWindow.moveTop();
@@ -440,7 +470,7 @@ function loadGoogleToken() {
 }
 
 function saveGoogleToken(token) {
-  if (!safeStorage.isEncryptionAvailable()) throw new Error('Windows 安全存储当前不可用，无法安全保存 Google 登录');
+  if (!safeStorage.isEncryptionAvailable()) throw new Error('系统安全存储当前不可用，无法安全保存 Google 登录');
   const target = googleTokenPath();
   fs.mkdirSync(path.dirname(target), { recursive: true });
   fs.writeFileSync(target, safeStorage.encryptString(JSON.stringify(token)));
@@ -451,12 +481,19 @@ function icloudCredentialPath() {
   return path.join(app.getPath('userData'), 'icloud-calendar.enc');
 }
 
-function loadIcloudCredentials() {
+let macIcloudCredentials = null;
+
+function loadIcloudCredentials({ allowPrompt = true } = {}) {
+  if (IS_MAC) {
+    if (macIcloudCredentials) return macIcloudCredentials;
+    if (!allowPrompt) return null;
+  }
   try {
     const encrypted = fs.readFileSync(icloudCredentialPath());
     if (!safeStorage.isEncryptionAvailable()) return null;
     const parsed = JSON.parse(safeStorage.decryptString(encrypted));
     if (!parsed || !parsed.email || !parsed.password) return null;
+    if (IS_MAC) macIcloudCredentials = parsed;
     return parsed;
   } catch {
     return null;
@@ -465,16 +502,18 @@ function loadIcloudCredentials() {
 
 function saveIcloudCredentials(credentials) {
   if (!safeStorage.isEncryptionAvailable()) {
-    throw new Error('Windows 安全存储当前不可用，无法安全保存 iCloud 凭据');
+    throw new Error('系统安全存储当前不可用，无法安全保存 iCloud 凭据');
   }
   const target = icloudCredentialPath();
   fs.mkdirSync(path.dirname(target), { recursive: true });
   fs.writeFileSync(target, safeStorage.encryptString(JSON.stringify(credentials)));
+  if (IS_MAC) macIcloudCredentials = credentials;
 }
 
 function clearIcloudCredentials() {
   const target = icloudCredentialPath();
   if (fs.existsSync(target)) fs.unlinkSync(target);
+  macIcloudCredentials = null;
 }
 
 function decodeXmlText(value) {
@@ -580,13 +619,23 @@ async function discoverIcloudCalendars(credentials) {
 
   const listQuery = '<?xml version="1.0" encoding="UTF-8"?>'
     + '<d:propfind xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">'
-    + '<d:prop><d:displayname/><d:resourcetype/></d:prop></d:propfind>';
+    + '<d:prop><d:displayname/><d:resourcetype/><c:supported-calendar-component-set/></d:prop></d:propfind>';
   const listResponse = await icloudPropfind(calendarHomeUrl, credentials, 1, listQuery);
   const responseBlocks = listResponse.text.match(
     /<(?:[A-Za-z0-9_-]+:)?response\b[\s\S]*?<\/(?:[A-Za-z0-9_-]+:)?response\s*>/gi
   ) || [];
   const calendars = responseBlocks
-    .filter((block) => /<(?:[A-Za-z0-9_-]+:)?calendar(?:\s|\/|>)/i.test(block))
+    .filter((block) => {
+      if (/<(?:[A-Za-z0-9_-]+:)?(?:schedule-inbox|schedule-outbox|notification|dropbox|free-busy)(?:\s|\/|>)/i.test(block)) {
+        return false;
+      }
+      if (!/<(?:[A-Za-z0-9_-]+:)?(?:calendar|subscribed)(?:\s|\/|>)/i.test(block)) return false;
+      const compSet = xmlLocalTagInner(block, 'supported-calendar-component-set');
+      if (compSet && /<(?:[A-Za-z0-9_-]+:)?comp\b/i.test(compSet) && !/name=["']VEVENT["']/i.test(compSet)) {
+        return false;
+      }
+      return true;
+    })
     .map((block) => {
       const href = xmlLocalTagText(block, 'href');
       const name = xmlLocalTagText(block, 'displayname') || '未命名日历';
@@ -799,19 +848,85 @@ async function getIcloudEvent(resourceUrl, credentials, calendar, options = {}) 
 async function syncIcloudEvents(state, calendarUrl) {
   const credentials = loadIcloudCredentials();
   if (!credentials) throw new Error('iCloud 尚未连接');
+  if (!state || !Array.isArray(state.tasks) || !Array.isArray(state.projects)) throw new Error('Luma 同步数据无效');
+
+  if (credentials.email && credentials.password) {
+    try {
+      const discovery = await discoverIcloudCalendars({ email: credentials.email, password: credentials.password });
+      if (Array.isArray(discovery?.calendars) && discovery.calendars.length) {
+        credentials.principalUrl = discovery.principalUrl;
+        credentials.calendarHomeUrl = discovery.calendarHomeUrl;
+        credentials.calendars = discovery.calendars;
+      }
+    } catch {
+      // Keep cached calendar list if discovery refresh fails transiently.
+    }
+  }
+
   const calendar = (credentials.calendars || []).find((item) => item.url === calendarUrl);
   if (!calendar) throw new Error('请先选择一个 iCloud 日历');
-  if (!state || !Array.isArray(state.tasks) || !Array.isArray(state.projects)) throw new Error('Luma 同步数据无效');
-  const resource = (href) => icloudCalendarResourceUrl(href, calendar.url);
-  const result = await syncCalendar(state, calendar, {
-    list: async () => (await listIcloudCalendarEvents(credentials, calendar)).filter((item) => !isExtensionEvent(item)),
-    get: (href) => getIcloudEvent(resource(href), credentials, calendar),
-    put: (href, task, uid, etag) => putIcloudEvent(resource(href), credentials, taskToIcloudIcs(task, uid), etag),
-    remove: (href, etag) => deleteIcloudEvent(resource(href), credentials, etag),
-    uid: (id) => 'luma-' + icsSafeUidPart(id) + '@luma-todo',
-    safeId: icsSafeUidPart,
-    ensureProject: ensureAppleCalendarProject,
+
+  const makeIo = (cal) => {
+    const resource = (href) => icloudCalendarResourceUrl(href, cal.url);
+    return {
+      list: async () => (await listIcloudCalendarEvents(credentials, cal)).filter((item) => !isExtensionEvent(item)),
+      get: (href) => getIcloudEvent(resource(href), credentials, cal),
+      put: (href, task, uid, etag) => putIcloudEvent(resource(href), credentials, taskToIcloudIcs(task, uid), etag),
+      remove: (href, etag) => deleteIcloudEvent(resource(href), credentials, etag),
+      uid: (id) => 'luma-' + icsSafeUidPart(id) + '@luma-todo',
+      safeId: icsSafeUidPart,
+      ensureProject: ensureAppleCalendarProject,
+    };
+  };
+
+  const result = await syncCalendar(state, calendar, makeIo(calendar), {
+    allowUnlinkedUpload: true,
+    allowTodoMirror: !IS_MAC,
   });
+
+  const excludedUrls = new Set([
+    calendar.url,
+    ...Object.values(credentials.extensionCalendars || {}).filter(Boolean),
+    ...privateExtensions.status().plugins
+      .map((plugin) => extensionCalendarSelection(credentials, plugin.id))
+      .filter(Boolean),
+  ]);
+
+  const companionCalendars = (credentials.calendars || []).filter((item) => (
+    item?.url
+    && !excludedUrls.has(item.url)
+    && !/^luckyday$/i.test(String(item.name || '').trim())
+  ));
+
+  let syncedCalendars = 1;
+  let workingState = result.state;
+  for (const companion of companionCalendars) {
+    const snapshotBefore = structuredClone(workingState);
+    try {
+      const sub = await syncCalendar(workingState, companion, makeIo(companion), {
+        allowUnlinkedUpload: false,
+        allowTodoMirror: false,
+      });
+      workingState = sub.state;
+      syncedCalendars += 1;
+      for (const key of ['created', 'updated', 'unchanged', 'downloaded', 'deleted', 'remoteDeleted', 'conflicts', 'failed', 'unreadable']) {
+        result.summary[key] = (result.summary[key] || 0) + (sub.summary?.[key] || 0);
+      }
+    } catch {
+      workingState = snapshotBefore;
+    }
+  }
+
+  result.state = workingState;
+  result.summary.syncedCalendars = syncedCalendars;
+  result.summary.syncedEvents = (workingState.tasks || []).filter((task) => (
+    task
+    && task.itemType === 'event'
+    && task.dueDate
+    && !task.googleCalendarExternal
+    && task.syncTarget !== 'external-calendar'
+  )).length;
+
   credentials.selectedCalendarUrl = calendar.url;
   saveIcloudCredentials(credentials);
   return result;
@@ -823,15 +938,15 @@ function extensionCalendarSelection(credentials, id) {
   return credentials?.calendars?.some(calendar=>calendar.url === selected) ? selected : '';
 }
 function extensionCalendarStatus(id) {
-  const credentials = DEMO_MODE ? null : loadIcloudCredentials();
+  const credentials = DEMO_MODE ? null : loadIcloudCredentials({ allowPrompt: false });
   return {connected:Boolean(credentials),calendars:(credentials?.calendars || []).map(({url,name})=>({url,name})),selectedCalendarUrl:extensionCalendarSelection(credentials,id)};
 }
 async function refreshExtensionCalendarStatus(id) {
-  const credentials = DEMO_MODE ? null : loadIcloudCredentials();
+  const credentials = DEMO_MODE ? null : loadIcloudCredentials({ allowPrompt: false });
   if (credentials) {
     try {
       const discovery = await discoverIcloudCalendars({email:credentials.email,password:credentials.password});
-      const current = loadIcloudCredentials();
+      const current = loadIcloudCredentials({ allowPrompt: false });
       if (current?.email === credentials.email && current?.password === credentials.password) {
         Object.assign(current,{principalUrl:discovery.principalUrl,calendarHomeUrl:discovery.calendarHomeUrl,calendars:discovery.calendars});
         saveIcloudCredentials(current);
@@ -2236,6 +2351,10 @@ function saveWindowState() {
   if (isExpanded) {
     expandedBounds = current;
     expandedDisplayState = displayState;
+    const refCompactW = compactBounds?.width || COMPACT.width;
+    if (current.width > refCompactW + 300) {
+      expandedCalendarWidth = Math.max(440, Math.round(current.width - refCompactW));
+    }
   } else {
     compactBounds = current;
     compactDisplayState = displayState;
@@ -2244,6 +2363,7 @@ function saveWindowState() {
   fs.writeFileSync(windowStatePath(), JSON.stringify({
     compactBounds,
     expandedBounds,
+    expandedCalendarWidth,
     compactDisplayState,
     expandedDisplayState,
   }, null, 2), 'utf8');
@@ -2305,6 +2425,15 @@ function windowPosition(size, savedBounds = null, savedDisplayState = null) {
   };
 }
 
+function updateWindowZoom() {
+  const { width, height } = mainWindow.getContentBounds();
+  const referenceWidth = isExpanded ? EXPANDED.width : COMPACT.width;
+  const factor = Math.max(.8, Math.min(1, width / referenceWidth, height / COMPACT.height));
+  const zoom = Math.round(factor * 100) / 100;
+  if (Math.abs(mainWindow.webContents.getZoomFactor() - zoom) > .001) mainWindow.webContents.setZoomFactor(zoom);
+  privateExtensionWindows.reposition(mainWindow);
+}
+
 function createWindow() {
   const savedState = loadWindowState();
   let startupSettings = {};
@@ -2315,6 +2444,11 @@ function createWindow() {
   isPinnedAlwaysOnTop = startupAlwaysOnTop;
   compactBounds = savedState.compactBounds || null;
   expandedBounds = savedState.expandedBounds || null;
+  expandedCalendarWidth = Number.isFinite(Number(savedState.expandedCalendarWidth)) && Number(savedState.expandedCalendarWidth) >= 440
+    ? Math.round(Number(savedState.expandedCalendarWidth))
+    : (expandedBounds && compactBounds && expandedBounds.width > compactBounds.width + 300
+      ? Math.max(440, Math.round(expandedBounds.width - compactBounds.width))
+      : null);
   compactDisplayState = savedState.compactDisplayState || null;
   expandedDisplayState = savedState.expandedDisplayState || null;
   const initialSize = compactBounds
@@ -2336,7 +2470,7 @@ function createWindow() {
     resizable: true,
     minimizable: false,
     alwaysOnTop: startupAlwaysOnTop,
-    skipTaskbar: true,
+    skipTaskbar: !IS_MAC,
     backgroundColor: '#00000000',
     icon: path.join(__dirname, 'assets', 'icon.png'),
     webPreferences: {
@@ -2356,6 +2490,8 @@ function createWindow() {
     event.preventDefault();
   });
 
+  mainWindow.on('resize', updateWindowZoom);
+  mainWindow.webContents.once('did-finish-load', updateWindowZoom);
   mainWindow.loadFile('index.html');
   mainWindow.once('ready-to-show', async () => {
     if (process.env.LUMA_SCREENSHOT_DIR) mainWindow.showInactive();
@@ -2431,10 +2567,7 @@ function createWindow() {
       const compactImage = await mainWindow.webContents.capturePage();
       fs.writeFileSync(path.join(process.env.LUMA_SCREENSHOT_DIR, 'compact.png'), compactImage.toPNG());
       const beforeResize = mainWindow.getBounds();
-      await mainWindow.webContents.executeJavaScript("window.luma.resizeStart({ edge: 'sw', x: 100, y: 100 })");
-      await new Promise((resolve) => setTimeout(resolve, 40));
-      await mainWindow.webContents.executeJavaScript("window.luma.resizeMove({ x: 52, y: 132 }); window.luma.resizeEnd()");
-      await new Promise((resolve) => setTimeout(resolve, 80));
+      applyWindowResize({ edge: 'sw', bounds: beforeResize, origin: { x: 100, y: 100 } }, { x: 52, y: 132 });
       const afterResize = mainWindow.getBounds();
       if (afterResize.width < beforeResize.width + 40 || afterResize.height < beforeResize.height + 24) {
         throw new Error('Custom corner resize QA failed');
@@ -2461,7 +2594,7 @@ function createWindow() {
       closeToPreference();
     }
   });
-  mainWindow.on('minimize', (event) => {
+  if (IS_WINDOWS) mainWindow.on('minimize', (event) => {
     event.preventDefault();
     cancelDesktopAttach();
     if (isPinnedAlwaysOnTop) {
@@ -2482,7 +2615,13 @@ function createWindow() {
   mainWindow.on('blur', () => {
     scheduleDesktopAttach();
   });
-  mainWindow.on('moved', saveWindowState);
+  mainWindow.on('move', () => {
+    privateExtensionWindows.reposition(mainWindow);
+  });
+  mainWindow.on('moved', () => {
+    saveWindowState();
+    privateExtensionWindows.reposition(mainWindow);
+  });
 }
 
 function createTray() {
@@ -2491,11 +2630,22 @@ function createTray() {
     .resize({ width: 16, height: 16, quality: 'best' });
   tray = new Tray(icon);
   tray.setToolTip('Luma Todo');
-  tray.setContextMenu(Menu.buildFromTemplate([
+  const trayMenu = Menu.buildFromTemplate([
     { label: '显示 Luma Todo', click: () => { revealMainWindow(); } },
+    ...(IS_MAC ? [{ label: '隐藏 Luma Todo', click: () => { closeToPreference(); } }] : []),
     { type: 'separator' },
     { label: '退出', click: () => { app.isQuitting = true; app.quit(); } },
-  ]));
+  ]);
+  if (IS_MAC) {
+    tray.on('click', () => {
+      revealMainWindow();
+    });
+    tray.on('right-click', () => {
+      tray.popUpContextMenu(trayMenu);
+    });
+    return;
+  }
+  tray.setContextMenu(trayMenu);
   tray.on('click', () => {
     if (mainWindow.isVisible() && mainWindow.isFocused()) closeToPreference();
     else revealMainWindow();
@@ -2516,6 +2666,26 @@ function getAutoUpdater() {
   return autoUpdater;
 }
 
+function getMacUpdater() {
+  if (macUpdaterRef) return macUpdaterRef;
+  const { owner, repo } = readPublishRepo(path.join(__dirname, 'package.json'));
+  macUpdaterRef = createMacGithubUpdater({
+    owner,
+    repo,
+    currentVersion: app.getVersion(),
+    userDataDir: app.getPath('userData'),
+    onDownloaded: (info) => {
+      downloadedUpdateInfo = info;
+      promptUpdateInstall(info);
+    },
+    quitApp: () => {
+      app.isQuitting = true;
+      app.quit();
+    },
+  });
+  return macUpdaterRef;
+}
+
 function promptUpdateInstall(info) {
   if (!mainWindow || mainWindow.isDestroyed() || installPromptOpen) return;
   installPromptOpen = true;
@@ -2523,7 +2693,9 @@ function promptUpdateInstall(info) {
     type: 'info',
     title: 'Luma Todo 更新已就绪',
     message: `新版本 ${info.version} 已下载完成`,
-    detail: '可以立即重启安装，也可以稍后在退出软件时自动安装。',
+    detail: IS_MAC
+      ? '点击「立即重启安装」将自动替换当前应用并重新打开 Luma Todo。'
+      : '可以立即重启安装，也可以稍后在退出软件时自动安装。',
     buttons: ['立即重启安装', '稍后'],
     defaultId: 0,
     cancelId: 1,
@@ -2531,6 +2703,14 @@ function promptUpdateInstall(info) {
   }).then(({ response }) => {
     installPromptOpen = false;
     if (response !== 0) return;
+    if (IS_MAC) {
+      try {
+        getMacUpdater().installAndRelaunch();
+      } catch (error) {
+        dialog.showErrorBox('无法安装更新', error?.message || String(error));
+      }
+      return;
+    }
     app.isQuitting = true;
     getAutoUpdater().quitAndInstall(false, true);
   });
@@ -2540,6 +2720,7 @@ function appVersionStatus() {
   return {
     currentVersion: app.getVersion(),
     packaged: app.isPackaged,
+    manualUpdates: false,
     downloaded: downloadedUpdateInfo?.version || '',
   };
 }
@@ -2552,6 +2733,9 @@ async function checkForAppUpdates({ fromUser = false } = {}) {
       currentVersion,
       message: `当前 ${currentVersion}（开发模式，安装包才会检查更新）`,
     };
+  }
+  if (IS_MAC) {
+    return getMacUpdater().checkForUpdates({ fromUser });
   }
   if (downloadedUpdateInfo) {
     if (fromUser) promptUpdateInstall(downloadedUpdateInfo);
@@ -2601,11 +2785,11 @@ async function checkForAppUpdates({ fromUser = false } = {}) {
 
 function setupAutoUpdates() {
   if (!app.isPackaged) return;
-  getAutoUpdater();
+  if (!IS_MAC) getAutoUpdater();
   const check = () => checkForAppUpdates({ fromUser: false }).catch((error) => {
     console.warn(`[Luma Todo] Update check failed: ${error.message}`);
   });
-  setTimeout(check, 5000);
+  setTimeout(check, IS_MAC ? 8000 : 5000);
   updateCheckTimer = setInterval(check, 6 * 60 * 60 * 1000);
 }
 
@@ -2619,6 +2803,7 @@ function isTrustedIpcSender(event) {
 }
 
 function trustedHandle(channel, handler) {
+  if (IS_MAC && channel.startsWith('google:')) return;
   ipcMain.handle(channel, (event, ...args) => {
     if (!isTrustedIpcSender(event)) throw new Error('Blocked untrusted IPC sender');
     return handler(event, ...args);
@@ -2640,6 +2825,8 @@ app.on('second-instance', () => {
   if (!mainWindow || mainWindow.isDestroyed()) return;
   revealMainWindow();
 });
+
+if (IS_MAC) app.on('activate', () => { revealMainWindow(); });
 
 app.whenReady().then(() => {
   if (!hasSingleInstanceLock) return;
@@ -2667,6 +2854,7 @@ app.whenReady().then(() => {
 
 app.on('window-all-closed', () => {});
 app.on('before-quit', () => {
+  app.isQuitting = true;
   cancelDesktopAttach();
   hideEdgeWindow();
   if (updateCheckTimer) clearInterval(updateCheckTimer);
@@ -2687,12 +2875,29 @@ trustedHandle('private-extensions:install', async () => {
   const target = choice.filePaths[0];
   const stat = fs.statSync(target);
   if (!stat.isFile() || stat.size > 8 * 1024 * 1024) throw new Error('私人扩展包过大或不可用');
-  return { canceled: false, ...privateExtensions.installPackage(fs.readFileSync(target, 'utf8')) };
+  const status = privateExtensions.installPackage(fs.readFileSync(target, 'utf8'));
+  privateExtensionWindows.closeAll();
+  return { canceled: false, ...status };
 });
 
 trustedHandle('private-extensions:uninstall', (_event,id)=>{
   if (icloudSyncInFlight) throw new Error('请等待 Apple 同步完成后卸载扩展');
-  return privateExtensions.uninstall(String(id || ''));
+  const pluginId = String(id || '');
+  const status = privateExtensions.uninstall(pluginId);
+  privateExtensionWindows.close(pluginId);
+  return status;
+});
+trustedHandle('private-extensions:open-window', (_event, payload) => {
+  if (!isIsoDateKey(payload?.args?.dateKey)) throw new Error('扩展日期格式不正确');
+  return privateExtensionWindows.open(mainWindow, payload.id, payload.args);
+});
+trustedOn('private-extensions:sync-window', (_event, payload) => {
+  privateExtensionWindows.syncState(mainWindow, payload);
+});
+trustedOn('private-extensions:close-window', (_event, payload) => {
+  const id = String(payload?.id || '');
+  if (id) privateExtensionWindows.hide(id);
+  else privateExtensionWindows.hideAll();
 });
 trustedHandle('private-extensions:panel',(_event,payload)=>{
   if (!isIsoDateKey(payload?.args?.dateKey)) throw new Error('扩展日期格式不正确');
@@ -2715,25 +2920,55 @@ trustedHandle('private-extensions:sync-calendar',async(_event,payload)=>{
   finally {icloudSyncInFlight=false;}
 });
 
-trustedHandle('window:set-expanded', (_event, expanded) => {
+trustedHandle('window:set-expanded', (_event, payload) => {
+  const nextExpanded = typeof payload === 'object' && payload !== null
+    ? Boolean(payload.expanded)
+    : Boolean(payload);
+  const reportedTodoCssWidth = typeof payload === 'object' && payload !== null && Number.isFinite(Number(payload.todoWidth))
+    ? Number(payload.todoWidth)
+    : 0;
   const current = mainWindow.getBounds();
-  if (isExpanded) expandedBounds = current;
-  else compactBounds = current;
-  isExpanded = Boolean(expanded);
-  const remembered = isExpanded ? expandedBounds : compactBounds;
-  const fallback = isExpanded ? EXPANDED : COMPACT;
-  const size = {
-    width: remembered?.width || fallback.width,
-    height: isExpanded ? current.height : (remembered?.height || fallback.height),
-  };
+  const currentZoom = typeof mainWindow.webContents?.getZoomFactor === 'function'
+    ? mainWindow.webContents.getZoomFactor()
+    : 1;
   const area = screen.getDisplayMatching(current).workArea;
-  const right = Math.min(current.x + current.width, area.x + area.width - 28);
-  size.width = Math.min(size.width, area.width - 40);
-  size.height = Math.min(size.height, area.height - 40);
-  const x = Math.max(area.x + 20, right - size.width);
-  const y = Math.min(Math.max(current.y, area.y + 20), area.y + area.height - size.height - 20);
+  const wasExpanded = isExpanded;
+  if (wasExpanded) expandedBounds = current;
+  else compactBounds = current;
+  isExpanded = nextExpanded;
+  if (!isExpanded) privateExtensionWindows.hideAll();
+
+  const maxW = Math.max(760, area.width - 16);
+  const maxH = Math.max(420, area.height - 16);
+  let width;
+  let height;
+  if (isExpanded) {
+    const fallbackCal = expandedBounds && compactBounds && expandedBounds.width > compactBounds.width + 300
+      ? expandedBounds.width - compactBounds.width
+      : EXPANDED.width - COMPACT.width;
+    const calWidth = Math.max(440, Math.round(expandedCalendarWidth || fallbackCal));
+    width = Math.max(760, Math.min(current.width + calWidth, maxW));
+    const preferredHeight = expandedBounds?.height || Math.max(current.height, EXPANDED.height);
+    height = Math.max(420, Math.min(preferredHeight, maxH));
+  } else {
+    const targetCompact = reportedTodoCssWidth > 0
+      ? Math.round(reportedTodoCssWidth * currentZoom + 13)
+      : (compactBounds?.width || COMPACT.width);
+    width = Math.max(330, Math.min(targetCompact, maxW));
+    if (wasExpanded && current.width > width + 300) {
+      expandedCalendarWidth = Math.max(440, Math.round(current.width - width));
+    }
+    const preferredHeight = compactBounds?.height || current.height;
+    height = Math.max(420, Math.min(preferredHeight, maxH));
+  }
+
+  // Anchor the right edge of the Todo panel in place and expand/retract strictly leftward.
+  const right = Math.min(current.x + current.width, area.x + area.width);
+  const x = Math.max(area.x + 8, right - width);
+  const y = Math.min(Math.max(current.y, area.y), area.y + area.height - height);
   mainWindow.setMinimumSize(isExpanded ? 760 : 330, 420);
-  mainWindow.setBounds({ x, y, ...size }, false);
+  mainWindow.setBounds({ x: Math.round(x), y: Math.round(y), width: Math.round(width), height: Math.round(height) }, false);
+  updateWindowZoom();
   mainWindow.webContents.invalidate();
   saveWindowState();
   return mainWindow.getBounds();
@@ -2750,21 +2985,9 @@ trustedOn('window:activate', () => {
   }
 });
 
-trustedOn('window:resize-start', (_event, payload) => {
-  if (!payload?.edge) return;
-  resizeSession = {
-    edge: payload.edge,
-    startX: Number(payload.x),
-    startY: Number(payload.y),
-    bounds: mainWindow.getBounds(),
-  };
-});
-
-trustedOn('window:resize-move', (_event, payload) => {
-  if (!resizeSession) return;
-  const { edge, startX, startY, bounds } = resizeSession;
-  const dx = Number(payload.x) - startX;
-  const dy = Number(payload.y) - startY;
+function applyWindowResize({ edge, origin, bounds }, cursor) {
+  const dx = cursor.x - origin.x;
+  const dy = cursor.y - origin.y;
   const area = screen.getDisplayMatching(bounds).workArea;
   const minWidth = isExpanded ? 760 : 330;
   const minHeight = 420;
@@ -2781,6 +3004,15 @@ trustedOn('window:resize-move', (_event, payload) => {
     next.y = bounds.y + bounds.height - next.height;
   }
   mainWindow.setBounds(next);
+}
+
+trustedOn('window:resize-start', (_event, edge) => {
+  if (typeof edge !== 'string' || !/^(n|s|e|w|ne|nw|se|sw)$/.test(edge)) return;
+  resizeSession = { edge, origin: screen.getCursorScreenPoint(), bounds: mainWindow.getBounds() };
+});
+
+trustedOn('window:resize-move', () => {
+  if (resizeSession) applyWindowResize(resizeSession, screen.getCursorScreenPoint());
 });
 
 trustedOn('window:resize-end', () => {
@@ -2976,9 +3208,13 @@ trustedHandle('google:sync', async (_event, payload) => {
 trustedHandle('google:delete-task', (_event, task) => DEMO_MODE ? false : deleteGoogleTask(task));
 
 
-trustedHandle('icloud:status', () => {
+trustedHandle('icloud:status', (_event, unlock) => {
   if (DEMO_MODE) return { connected: false, email: '', calendars: [], demo: true };
-  return publicIcloudStatus(loadIcloudCredentials());
+  const credentials = loadIcloudCredentials({ allowPrompt: unlock === true });
+  if (IS_MAC && !credentials && fs.existsSync(icloudCredentialPath())) {
+    return { ...publicIcloudStatus(null), needsUnlock: true };
+  }
+  return publicIcloudStatus(credentials);
 });
 
 trustedHandle('icloud:connect', async (_event, payload) => {
@@ -3033,11 +3269,34 @@ trustedHandle('icloud:sync', async (_event, payload) => {
 });
 
 trustedHandle('settings:auto-start', (_event, enabled) => {
-  if (DEMO_MODE) return false;
+  if (DEMO_MODE || (IS_MAC && !app.isPackaged)) return false;
   app.setLoginItemSettings({ openAtLogin: Boolean(enabled) });
   return app.getLoginItemSettings().openAtLogin;
 });
 
-trustedHandle('settings:get-auto-start', () => DEMO_MODE ? false : app.getLoginItemSettings().openAtLogin);
+trustedHandle('settings:get-auto-start', () => {
+  if (DEMO_MODE || (IS_MAC && !app.isPackaged)) return false;
+  return app.getLoginItemSettings().openAtLogin;
+});
+trustedHandle('reminders:status', () => DEMO_MODE ? { supported: false } : appleReminders.status());
+trustedHandle('reminders:authorize', () => {
+  if (DEMO_MODE) throw new Error('演示模式不会访问提醒事项');
+  return appleReminders.status({ authorize: true });
+});
+trustedHandle('reminders:select', (_event, id) => {
+  if (DEMO_MODE) throw new Error('演示模式不会访问提醒事项');
+  return appleReminders.select(id);
+});
+let remindersSyncInFlight = false;
+trustedHandle('reminders:sync', async (_event, state) => {
+  if (DEMO_MODE || remindersSyncInFlight) throw new Error('当前无法开始 Apple 提醒事项同步');
+  remindersSyncInFlight = true;
+  try {
+    ensureDailyBackup();
+    return await syncReminders(state, appleReminders);
+  } finally {
+    remindersSyncInFlight = false;
+  }
+});
 trustedHandle('app:version', () => appVersionStatus());
 trustedHandle('app:check-updates', () => checkForAppUpdates({ fromUser: true }));

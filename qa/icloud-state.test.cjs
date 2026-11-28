@@ -130,7 +130,7 @@ function renderer(transport) {
       showModal() { this.open = true; }, close() { this.open = false; } });
     return elements.get(id);
   };
-  const context = vm.createContext({ state: initial(), structuredClone, LumaIcloudState: { mergeResult }, $, document: { createElement: () => ({}) },
+  const context = vm.createContext({ state: initial(), remindersInFlight: false, structuredClone, LumaIcloudState: { mergeResult }, $, document: { createElement: () => ({}) },
     window: { luma: { icloudSync: transport } }, normalizeState: (state) => state, persist: async () => {}, render: () => {}, googleErrorMessage: String });
   vm.runInContext(source.slice(source.indexOf('function icloudConflictEntries()'), source.indexOf('async function connectOrSyncIcloud()')), context);
   return { context, $ };

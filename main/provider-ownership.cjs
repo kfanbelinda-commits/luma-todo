@@ -1,5 +1,7 @@
 'use strict';
 
+const { ownsTask: ownsReminderTask } = require('../src/apple-reminders-state.js');
+
 function sourceProvider(item) {
   const explicit = String(item?.sourceProvider || '').toLowerCase();
   if (['luma', 'apple', 'google'].includes(explicit)) return explicit;
@@ -50,6 +52,11 @@ function protectedFromApple(item) {
   return sourceProvider(item) === 'google';
 }
 
+function protectedFromLegacyApple(item, settings) {
+  return protectedFromApple(item) || ownsReminderTask(item)
+    || (item?.itemType === 'todo' && settings?.appleReminders?.enabled === true);
+}
+
 function queueTask(entry) {
   return entry?.task && typeof entry.task === 'object' ? entry.task : null;
 }
@@ -70,7 +77,7 @@ function protectGoogleDispatch(input) {
   const protectedGoogleTaskIds = new Set();
 
   state.tasks = state.tasks.map((item) => {
-    if (!protectedFromGoogle(item)) return item;
+    if (!protectedFromGoogle(item) && !ownsReminderTask(item, state.settings)) return item;
     const original = structuredClone(item);
     protectedTasks.push(original);
     protectedTaskIds.add(String(item.id || ''));
@@ -93,7 +100,7 @@ function protectGoogleDispatch(input) {
   const protectedDeletes = [];
   state.googleDeletedItems = state.googleDeletedItems.filter((entry) => {
     const item = queueTask(entry);
-    if (!item || !protectedFromGoogle(item)) return true;
+    if (!item || (!protectedFromGoogle(item) && !ownsReminderTask(item, state.settings))) return true;
     protectedDeletes.push(structuredClone(entry));
     if (item.id) protectedTaskIds.add(String(item.id));
     const identity = googleIdentity({ ...item, ...entry });
@@ -176,7 +183,7 @@ function protectAppleDispatch(input) {
   };
 
   state.tasks = state.tasks.filter((item) => {
-    if (!protectedFromApple(item)) return true;
+    if (!protectedFromLegacyApple(item, state.settings)) return true;
     const original = structuredClone(item);
     protectedTasks.push(original);
     remember(original);
@@ -185,7 +192,7 @@ function protectAppleDispatch(input) {
 
   state.icloudDeletedItems = state.icloudDeletedItems.filter((entry) => {
     const probe = queueOwnershipProbe(entry);
-    if (!probe || !protectedFromApple(probe)) return true;
+    if (!probe || !protectedFromLegacyApple(probe, state.settings)) return true;
     const original = structuredClone(entry);
     protectedDeletes.push(original);
     remember(probe);
@@ -251,10 +258,10 @@ function restoreAppleProtected(originalState, returnedState, protection) {
 
 function wrapAppleSyncEngine(syncCalendar) {
   if (typeof syncCalendar !== 'function') throw new TypeError('Apple sync engine must be a function');
-  const wrapped = async (state, calendar, io) => {
+  const wrapped = async (state, calendar, io, options) => {
     const originalState = structuredClone(state || {});
     const prepared = protectAppleDispatch(originalState);
-    const result = await syncCalendar(prepared.state, calendar, io);
+    const result = await syncCalendar(prepared.state, calendar, io, options);
     if (result?.state) {
       result.state = restoreAppleProtected(originalState, result.state, prepared.protection);
     }

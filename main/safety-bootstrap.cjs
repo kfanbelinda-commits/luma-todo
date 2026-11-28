@@ -6,6 +6,7 @@
 
 const { app, ipcMain, dialog } = require('electron');
 const path = require('path');
+const { ownsTask: ownsReminderTask } = require('../src/apple-reminders-state.js');
 const { createStateStore } = require('./state-store.cjs');
 const {
   sourceProvider,
@@ -390,7 +391,7 @@ function wrapRegistration(channel, registeredHandler) {
       assertMainRenderer(event);
       assertCloudAllowed();
       const sourceItem = entry?.task || entry;
-      if (sourceProvider(sourceItem) === 'apple') {
+      if (sourceProvider(sourceItem) === 'apple' || ownsReminderTask(sourceItem)) {
         const error = new Error('Apple 来源事项存在 Google 关联，已保留关联并停止跨来源删除');
         error.code = 'PROVIDER_OWNERSHIP_CONFLICT';
         throw error;
@@ -409,6 +410,20 @@ function wrapRegistration(channel, registeredHandler) {
       assertMainRenderer(event);
       assertCloudAllowed();
       return registeredHandler(event, ...args);
+    };
+  }
+
+  if (channel === 'reminders:sync') {
+    return async (event, payload) => {
+      assertMainRenderer(event);
+      assertCloudAllowed();
+      const saved = store().load().state?.settings?.appleReminders;
+      if (!saved?.enabled || !saved.list?.id || !saved.list.sourceId || !Array.isArray(payload?.tasks)) {
+        throw new Error('请先选定并保存 Apple 提醒事项列表');
+      }
+      const dispatch = structuredClone(payload);
+      dispatch.settings = { ...dispatch.settings, appleReminders: saved };
+      return registeredHandler(event, dispatch);
     };
   }
 

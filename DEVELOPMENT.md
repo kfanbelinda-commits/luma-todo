@@ -15,6 +15,16 @@ npm start
 
 之后可以直接按 `F5` 调试。
 
+## 在 macOS 上打包
+
+在 Mac 上运行 `npm ci` 和 `npm run dist:mac`，可在 `dist/` 下得到适用于本机架构的 ZIP。解压后将 `Luma Todo.app` 拖入「应用程序」。试用包使用本地签名，更新时替换为新版应用。
+
+打包使用 Xcode Command Line Tools 编译 EventKit 组件。开发工具可运行 `xcode-select --install` 安装。`npm run build:reminders` 可单独编译开发用组件。请用打包后的应用验证授权提示和 iCloud 同步。
+
+macOS 版可从 Dock 或菜单栏找回小组件，Pin 可将窗口置顶。普通模式使用 macOS 窗口层。默认数据目录为 `~/Library/Application Support/Luma Todo`。
+
+在 Windows 上保存的 iCloud 登录信息需在 Mac 上重新授权。
+
 ## 修改界面
 
 主要修改以下三个文件：

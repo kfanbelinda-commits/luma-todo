@@ -4,94 +4,58 @@
   min-height: 0;
   flex: 1 1 auto;
   flex-direction: column;
-  gap: 6px;
-  margin: 0 12px 12px;
+  gap: 8px;
+  margin: 0 18px 16px;
   padding: 0;
-  overflow: auto;
-  max-height: calc(100% - 145px);
+  overflow: hidden;
 }
 .lifelog-board.hidden { display: none; }
 .calendar-panel.is-lifelog .weekdays,
 .calendar-panel.is-lifelog #calendarGrid,
 .calendar-panel.is-lifelog #weekBoard { display: none !important; }
 
-
-.lifelog-pills {
-  display: flex;
-  flex: 0 0 auto;
-  flex-wrap: wrap;
-  gap: 6px;
-  align-items: center;
-  justify-content: flex-end;
-  padding: 0 2px;
-}
-.lifelog-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 4px 9px;
-  border: 1px solid rgba(128, 128, 128, .16);
-  border-radius: 999px;
-  background: rgba(128, 128, 128, .06);
-  color: var(--muted, rgba(90, 96, 108, .78));
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.01em;
-  box-shadow: none;
-}
-html[data-theme="light"] .lifelog-pill {
-  border-color: rgba(58, 71, 92, .12);
-  background: rgba(255, 255, 255, .55);
-  color: rgba(70, 78, 92, .82);
-}
-html[data-theme="dark"] .lifelog-pill,
-html:not([data-theme="light"]) .lifelog-pill {
-  border-color: rgba(255, 255, 255, .10);
-  background: rgba(255, 255, 255, .05);
-  color: rgba(232, 236, 244, .72);
-}
-.lifelog-pill-ico {
-  font-size: 11px;
-  line-height: 1;
-  opacity: .9;
-}
-.lifelog-pill-text { line-height: 1.1; }
-
 .lifelog-weekdays {
   flex: 0 0 auto;
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 4px;
+  gap: 8px;
+  padding-bottom: 2px;
 }
 .lifelog-weekdays span {
-  color: var(--muted, rgba(90, 96, 108, .55));
-  font-size: 10px;
-  font-weight: 700;
+  color: var(--muted, rgba(90, 96, 108, .65));
+  font-size: 11.5px;
+  font-weight: 500;
   text-align: center;
 }
 
-/* Fixed square photo cells — do not stretch with window height. */
+/* Fill available calendar height evenly so the last week never clips. */
 .lifelog-grid {
   display: grid;
-  flex: 0 0 auto;
+  flex: 1 1 auto;
+  min-height: 0;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  grid-auto-rows: auto;
-  gap: 4px;
+  grid-auto-rows: minmax(0, 1fr);
+  gap: 8px;
 }
 
 .lifelog-cell {
   position: relative;
   display: block;
   width: 100%;
+  height: 100%;
   min-width: 0;
-  aspect-ratio: 1 / 1;
+  min-height: 0;
   overflow: hidden;
-  border: 1px solid rgba(123, 141, 191, .18);
+  border: 1px solid rgba(255, 255, 255, .07);
   border-radius: 10px;
-  background: linear-gradient(145deg, rgba(123, 141, 191, .08), rgba(111, 168, 168, .05));
+  background: rgba(255, 255, 255, .03);
   color: inherit;
   cursor: pointer;
-  transition: box-shadow .18s ease;
+  transition: background .15s ease, border-color .15s ease, box-shadow .15s ease;
+}
+html[data-theme="light"] .lifelog-cell {
+  border-color: rgba(32, 41, 56, .08);
+  background: #faf9f7;
 }
 .lifelog-cell.empty {
   border: 0;
@@ -101,24 +65,33 @@ html:not([data-theme="light"]) .lifelog-pill {
   pointer-events: none;
 }
 .lifelog-cell.no-note {
-  opacity: .88;
-  border-color: rgba(123, 141, 191, .12);
-  border-style: dashed;
-  background: transparent;
-  box-shadow: none;
+  opacity: 1;
+  border-style: solid;
 }
 .lifelog-cell.has-note:not(.has-img) {
-  background: rgba(123, 141, 191, .04);
-  box-shadow: none;
+  border-color: rgba(123, 141, 191, .24);
+  background: rgba(123, 141, 191, .06);
+}
+html[data-theme="light"] .lifelog-cell.has-note:not(.has-img) {
+  border-color: rgba(140, 120, 90, .20);
+  background: #fdfaf3;
 }
 .lifelog-cell:not(.empty):hover {
-  box-shadow: inset 0 0 0 1px rgba(123, 141, 191, .28);
+  border-color: rgba(123, 141, 191, .34);
+  background: rgba(255, 255, 255, .06);
+}
+html[data-theme="light"] .lifelog-cell:not(.empty):hover {
+  border-color: rgba(32, 41, 56, .18);
+  background: #ffffff;
+  box-shadow: 0 2px 8px rgba(24, 32, 48, .05);
 }
 .lifelog-cell.is-selected {
-  box-shadow: inset 0 0 0 2px var(--action-focus-ring, rgba(123, 141, 191, .55));
+  border-color: var(--action-primary, #5b7bb2);
+  box-shadow: 0 0 0 1px var(--action-primary, #5b7bb2);
 }
 .lifelog-cell.is-selected:hover {
-  box-shadow: inset 0 0 0 2px var(--action-focus-ring, rgba(123, 141, 191, .7));
+  border-color: var(--action-primary, #5b7bb2);
+  box-shadow: 0 0 0 1.5px var(--action-primary, #5b7bb2);
 }
 .lifelog-cell-img {
   position: absolute;
@@ -130,7 +103,7 @@ html:not([data-theme="light"]) .lifelog-pill {
 
 /* Scheme D: overlay date on photos; solid chip only for today. */
 html[data-theme="light"] {
-  --lifelog-day-chip-fg: #1a1f2a;
+  --lifelog-day-chip-fg: #242a36;
 }
 html[data-theme="dark"],
 html:not([data-theme="light"]) {
@@ -140,15 +113,15 @@ html:not([data-theme="light"]) {
   content: "";
   position: absolute;
   inset: 0 0 auto;
-  height: 34px;
+  height: 32px;
   z-index: 1;
   pointer-events: none;
   background: linear-gradient(to bottom, rgba(0, 0, 0, .38), transparent);
 }
 .lifelog-cell .lifelog-day-num {
   position: absolute;
-  top: 4px;
-  left: 6px;
+  top: 7px;
+  left: 9px;
   z-index: 3;
   min-width: 0;
   height: auto;
@@ -156,16 +129,17 @@ html:not([data-theme="light"]) {
   display: block;
   border-radius: 0;
   background: transparent;
-  color: var(--lifelog-day-chip-fg, #1a1f2a);
-  font-size: 16px;
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  line-height: 1;
+  color: var(--lifelog-day-chip-fg, #242a36);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
   box-shadow: none;
 }
 .lifelog-cell.no-note .lifelog-day-num {
-  color: var(--muted, rgba(90, 96, 108, .48));
-  font-weight: 700;
+  color: var(--muted, rgba(84, 92, 108, .72));
+  font-weight: 500;
 }
 .lifelog-cell.has-img .lifelog-day-num {
   background: transparent;
@@ -174,15 +148,18 @@ html:not([data-theme="light"]) {
   box-shadow: none;
 }
 .lifelog-cell.is-today .lifelog-day-num {
-  min-width: 26px;
-  height: 26px;
+  top: 5px;
+  left: 7px;
+  min-width: 24px;
+  height: 22px;
   padding: 0 6px;
   display: grid;
   place-items: center;
-  border-radius: 8px;
-  background: #2a3038;
+  border-radius: 6px;
+  background: #2f3b4c;
   color: #fff;
-  font-size: 15px;
+  font-size: 12px;
+  font-weight: 600;
   text-shadow: none;
   box-shadow: none;
 }
@@ -684,4 +661,16 @@ html:not([data-theme="light"]) .lifelog-note:focus {
 }
 
 .lifelog-photos .lifelog-photo-remove { display: none; }
+
+html[data-lifelog="off"] [data-calendar-view="lifelog"],
+html[data-lifelog="off"] #lifeLogBoard,
+html[data-lifelog="off"] #lifeLogDetail,
+html[data-lifelog="off"] #lifeLogDayPlan {
+  display: none !important;
+}
+html[data-lifelog="off"] .calendar-detail:has(#lifeLogDetail) {
+  width: 360px;
+  max-height: calc(100% - 72px);
+}
+
 

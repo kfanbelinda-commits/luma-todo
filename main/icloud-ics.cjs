@@ -25,10 +25,11 @@ function nextDateKeyLocal(dateKey) {
   ].join('-');
 }
 
-function utcIcsDateTime(dateKey, time) {
+function utcIcsDateTime(dateKey, time, minutesLater = 0) {
   const [year, month, day] = String(dateKey).split('-').map(Number);
   const [hour, minute] = String(time).split(':').map(Number);
   const date = new Date(year, month - 1, day, hour, minute, 0, 0);
+  date.setTime(date.getTime() + minutesLater * 60_000);
   return date.getUTCFullYear()
     + String(date.getUTCMonth() + 1).padStart(2, '0')
     + String(date.getUTCDate()).padStart(2, '0')
@@ -59,17 +60,12 @@ function summaryLine(task) {
 
 function scheduleLines(task) {
   if (task.time) {
-    const endDate = task.itemType === 'event' ? (task.endDate || task.dueDate) : task.dueDate;
-    const endTime = task.itemType === 'event'
-      ? (task.endTime || task.time)
-      : (() => {
-          const [hour, minute] = String(task.time).split(':').map(Number);
-          const end = new Date(2000, 0, 1, hour, minute + 30, 0, 0);
-          return String(end.getHours()).padStart(2, '0') + ':' + String(end.getMinutes()).padStart(2, '0');
-        })();
+    const end = task.itemType === 'event'
+      ? utcIcsDateTime(task.endDate || task.dueDate, task.endTime || task.time)
+      : utcIcsDateTime(task.dueDate, task.time, 30);
     return {
       DTSTART: 'DTSTART:' + utcIcsDateTime(task.dueDate, task.time),
-      DTEND: 'DTEND:' + utcIcsDateTime(endDate, endTime),
+      DTEND: 'DTEND:' + end,
     };
   }
   const endDateInclusive = task.endDate || task.dueDate;
@@ -133,6 +129,53 @@ function icsProperty(lines, name) {
   };
 }
 
+// Extract only root-level properties of the primary BEGIN:VEVENT so nested
+// BEGIN:VALARM or preceding BEGIN:VTIMEZONE DTSTART/UID/SUMMARY never collide.
+function primaryVeventLines(ics) {
+  const analysis = analyzeRawEvent(ics);
+  if (analysis.primaryEnd < 0) return null;
+  return analysis.groups
+    .filter((group) => Boolean(group.primaryProperty))
+    .map((group) => group.logical);
+}
+
+// Extract TZOFFSETTO fallback (in minutes) per TZID from VTIMEZONE blocks in case
+// a custom non-IANA TZID is used by a calendar client.
+function parseVtimezoneOffsets(ics) {
+  const lines = unfoldIcsLines(ics);
+  const offsets = new Map();
+  let inTz = false;
+  let currentTzid = '';
+  for (const rawLine of lines) {
+    const upper = rawLine.trim().toUpperCase();
+    if (upper === 'BEGIN:VTIMEZONE') {
+      inTz = true;
+      currentTzid = '';
+      continue;
+    }
+    if (upper === 'END:VTIMEZONE') {
+      inTz = false;
+      currentTzid = '';
+      continue;
+    }
+    if (!inTz) continue;
+    const colon = rawLine.indexOf(':');
+    if (colon < 0) continue;
+    const key = rawLine.slice(0, colon).split(';', 1)[0].trim().toUpperCase();
+    const val = rawLine.slice(colon + 1).trim();
+    if (key === 'TZID' && val) {
+      currentTzid = val.replace(/^"|"$/g, '');
+    } else if (key === 'TZOFFSETTO' && currentTzid && !offsets.has(currentTzid)) {
+      const m = val.match(/^([+-])(\d{2})(\d{2})(?:\d{2})?$/);
+      if (m) {
+        const sign = m[1] === '-' ? -1 : 1;
+        offsets.set(currentTzid, sign * (Number(m[2]) * 60 + Number(m[3])));
+      }
+    }
+  }
+  return offsets;
+}
+
 function localDateKeyFromDate(date) {
   return date.getFullYear()
     + '-' + String(date.getMonth() + 1).padStart(2, '0')
@@ -144,54 +187,140 @@ function localTimeFromDate(date) {
     + ':' + String(date.getMinutes()).padStart(2, '0');
 }
 
-function parseIcsDateProperty(prop) {
+function zonedWallTimeToDate(y, mo, d, h, mi, sec, tzid, tzOffsets) {
+  const utcGuess = Date.UTC(y, mo - 1, d, h, mi, sec);
+  try {
+    const formatter = new Intl.DateTimeFormat('en-US', {
+      timeZone: tzid,
+      hour12: false,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    });
+    const offsetAt = (epochMs) => {
+      const parts = Object.fromEntries(
+        formatter.formatToParts(new Date(epochMs)).map((part) => [part.type, part.value])
+      );
+      const hour = Number(parts.hour) === 24 ? 0 : Number(parts.hour);
+      const asUtc = Date.UTC(
+        Number(parts.year),
+        Number(parts.month) - 1,
+        Number(parts.day),
+        hour,
+        Number(parts.minute),
+        Number(parts.second)
+      );
+      return asUtc - epochMs;
+    };
+    const firstPass = utcGuess - offsetAt(utcGuess);
+    return new Date(utcGuess - offsetAt(firstPass));
+  } catch {
+    if (tzOffsets && tzOffsets.has(tzid)) {
+      return new Date(utcGuess - tzOffsets.get(tzid) * 60_000);
+    }
+    return new Date(y, mo - 1, d, h, mi, sec);
+  }
+}
+
+function extractTzid(head) {
+  const match = String(head || '').match(/(?:^|;)TZID=([^;:]+)/i);
+  return match ? match[1].trim().replace(/^"|"$/g, '') : '';
+}
+
+function parseIcsDateProperty(prop, tzOffsets) {
   if (!prop || !prop.value) return null;
   const raw = prop.value.trim();
   const allDay = /(?:^|;)VALUE=DATE(?:;|$)/i.test(prop.head) || /^\d{8}$/.test(raw);
   if (allDay) {
     const match = raw.match(/^(\d{4})(\d{2})(\d{2})$/);
     if (!match) return null;
-    return { allDay: true, dateKey: match[1] + '-' + match[2] + '-' + match[3], time: '' };
+    return { allDay: true, dateKey: match[1] + '-' + match[2] + '-' + match[3], time: '', epochMs: null };
   }
 
   const match = raw.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})?(Z)?$/);
   if (!match) return null;
   const [, y, mo, d, h, mi, sec = '00', z] = match;
-  const date = z
-    ? new Date(Date.UTC(Number(y), Number(mo) - 1, Number(d), Number(h), Number(mi), Number(sec)))
-    : new Date(Number(y), Number(mo) - 1, Number(d), Number(h), Number(mi), Number(sec));
-  return { allDay: false, dateKey: localDateKeyFromDate(date), time: localTimeFromDate(date) };
+  const yn = Number(y), mon = Number(mo), dn = Number(d), hn = Number(h), min = Number(mi), secn = Number(sec);
+  let date;
+  if (z) {
+    date = new Date(Date.UTC(yn, mon - 1, dn, hn, min, secn));
+  } else {
+    const tzid = extractTzid(prop.head);
+    date = tzid
+      ? zonedWallTimeToDate(yn, mon, dn, hn, min, secn, tzid, tzOffsets)
+      : new Date(yn, mon - 1, dn, hn, min, secn);
+  }
+  return {
+    allDay: false,
+    dateKey: localDateKeyFromDate(date),
+    time: localTimeFromDate(date),
+    epochMs: date.getTime(),
+  };
+}
+
+function parseIcsDuration(prop) {
+  if (!prop || !prop.value) return null;
+  const raw = prop.value.trim().toUpperCase();
+  const match = raw.match(/^([+-])?P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/);
+  if (!match) return null;
+  const [, signSymbol, weeks, days, hours, minutes, seconds] = match;
+  if (!weeks && !days && !hours && !minutes && !seconds) return null;
+  const sign = signSymbol === '-' ? -1 : 1;
+  const totalDays = Number(weeks || 0) * 7 + Number(days || 0);
+  const totalMs = sign * (
+    ((totalDays * 24 + Number(hours || 0)) * 60 + Number(minutes || 0)) * 60 + Number(seconds || 0)
+  ) * 1000;
+  return { sign, totalDays: sign * totalDays, totalMs };
 }
 
 function parseIcloudEventIdentity(ics) {
-  const lines = unfoldIcsLines(ics);
-  if (!lines.some((line) => line.trim().toUpperCase() === 'BEGIN:VEVENT')) return null;
+  const lines = primaryVeventLines(ics);
+  if (!lines) return null;
   return {
     uid: unescapeIcsText(icsProperty(lines, 'UID')?.value || ''),
     title: unescapeIcsText(icsProperty(lines, 'SUMMARY')?.value || ''),
     lumaTaskId: unescapeIcsText(icsProperty(lines, 'X-LUMA-TASK-ID')?.value || ''),
     lumaItemType: String(icsProperty(lines, 'X-LUMA-ITEM-TYPE')?.value || '').toLowerCase(),
-    extensionProperties: Object.fromEntries(lines.filter(line => /^X-LUMA-/i.test(line) && !/^X-LUMA-(TASK-ID|ITEM-TYPE|COMPLETED|EVENT-COLOR):/i.test(line)).map(line => {const i=line.indexOf(':'); return [line.slice(0,i).toUpperCase(),line.slice(i+1)];})),
+    extensionProperties: Object.fromEntries(
+      lines
+        .filter((line) => /^X-LUMA-/i.test(line) && !/^X-LUMA-(TASK-ID|ITEM-TYPE|COMPLETED|EVENT-COLOR):/i.test(line))
+        .map((line) => {
+          const i = line.indexOf(':');
+          return [line.slice(0, i).toUpperCase(), line.slice(i + 1)];
+        })
+    ),
   };
 }
 
 function parseIcloudEvent(ics, href, etag, calendar) {
-  const lines = unfoldIcsLines(ics);
+  const lines = primaryVeventLines(ics);
+  if (!lines) return null;
   const identity = parseIcloudEventIdentity(ics);
   if (!identity) return null;
 
+  const tzOffsets = parseVtimezoneOffsets(ics);
   const uid = identity.uid;
   const summary = identity.title || '未命名日程';
-  const start = parseIcsDateProperty(icsProperty(lines, 'DTSTART'));
-  const end = parseIcsDateProperty(icsProperty(lines, 'DTEND'));
+  const start = parseIcsDateProperty(icsProperty(lines, 'DTSTART'), tzOffsets);
+  const end = parseIcsDateProperty(icsProperty(lines, 'DTEND'), tzOffsets);
+  const duration = !end ? parseIcsDuration(icsProperty(lines, 'DURATION')) : null;
   if (!uid || !start) return null;
 
-  const lumaTaskId = unescapeIcsText(icsProperty(lines, 'X-LUMA-TASK-ID')?.value || '');
-  const lumaItemType = String(icsProperty(lines, 'X-LUMA-ITEM-TYPE')?.value || '').toLowerCase();
+  const status = String(icsProperty(lines, 'STATUS')?.value || '').trim().toUpperCase();
+  const cancelled = status === 'CANCELLED';
+
+  const lumaTaskId = identity.lumaTaskId;
+  const lumaItemType = identity.lumaItemType;
   const lumaCompleted = String(icsProperty(lines, 'X-LUMA-COMPLETED')?.value || '').toLowerCase() === 'true';
   const color = String(icsProperty(lines, 'X-LUMA-EVENT-COLOR')?.value || '');
+  const description = unescapeIcsText(icsProperty(lines, 'DESCRIPTION')?.value || '').trim();
+  const location = unescapeIcsText(icsProperty(lines, 'LOCATION')?.value || '').trim();
+  const notes = [location ? `地点：${location}` : '', description].filter(Boolean).join('\n');
   const lastModifiedRaw = icsProperty(lines, 'LAST-MODIFIED') || icsProperty(lines, 'DTSTAMP');
-  const lastModified = parseIcsDateProperty(lastModifiedRaw);
+  const lastModified = parseIcsDateProperty(lastModifiedRaw, tzOffsets);
   const remoteUpdatedAt = lastModified
     ? new Date((lastModified.dateKey || '') + 'T' + (lastModified.time || '00:00') + ':00').getTime()
     : Date.now();
@@ -203,10 +332,18 @@ function parseIcloudEvent(ics, href, etag, calendar) {
       const endExclusive = new Date(end.dateKey + 'T12:00:00');
       endExclusive.setDate(endExclusive.getDate() - 1);
       endDate = localDateKeyFromDate(endExclusive);
+    } else if (duration && duration.totalDays > 0) {
+      const inclusive = new Date(start.dateKey + 'T12:00:00');
+      inclusive.setDate(inclusive.getDate() + Math.max(0, duration.totalDays - 1));
+      endDate = localDateKeyFromDate(inclusive);
     }
   } else if (end) {
     endDate = end.dateKey || start.dateKey;
     endTime = end.time || '';
+  } else if (duration && Number.isFinite(start.epochMs) && duration.totalMs >= 0) {
+    const computedEnd = new Date(start.epochMs + duration.totalMs);
+    endDate = localDateKeyFromDate(computedEnd);
+    endTime = localTimeFromDate(computedEnd);
   }
 
   return {
@@ -218,6 +355,8 @@ function parseIcloudEvent(ics, href, etag, calendar) {
     time: start.allDay ? '' : start.time,
     endDate,
     endTime,
+    notes,
+    cancelled,
     lumaTaskId,
     lumaItemType,
     lumaCompleted,
@@ -354,12 +493,6 @@ function complexScheduleResource(analysis) {
   for (const name of ['RRULE', 'RDATE', 'EXDATE', 'RECURRENCE-ID', 'DURATION']) {
     if (analysis.rootProperties.has(name)) return true;
   }
-  for (const name of ['DTSTART', 'DTEND']) {
-    for (const index of analysis.rootProperties.get(name) || []) {
-      const head = analysis.groups[index].logical.split(':', 1)[0];
-      if (/(?:^|;)TZID=/i.test(head)) return true;
-    }
-  }
   return false;
 }
 
@@ -421,7 +554,7 @@ function preserveAppleIcs(task, uid, raw) {
   const analysis = analyzeRawEvent(raw);
   const scheduleChanged = !samePlain(taskScheduleSnapshot(task), remoteScheduleSnapshot(baseline, task.itemType));
   if (scheduleChanged && complexScheduleResource(analysis)) {
-    const error = new Error('Apple 事项包含重复规则、时区、DURATION 或多个 VEVENT；Luma 已停止重写日期时间以保留原始日历结构');
+    const error = new Error('Apple 事项包含重复规则、DURATION 或多个 VEVENT；Luma 已停止重写日期时间以保留原始日历结构');
     error.code = 'ICLOUD_COMPLEX_SCHEDULE_EDIT';
     throw error;
   }

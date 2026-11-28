@@ -29,6 +29,7 @@
     <main id="app" class="app-shell">
       <section id="calendarPanel" class="calendar-panel panel" aria-hidden="true">
         <header class="calendar-header drag-region">
+          <button id="calendarHideButton" class="mac-close-button no-drag" type="button" aria-label="隐藏窗口" title="隐藏窗口"></button>
           <div>
             <p class="eyebrow">计划与时间节点</p>
             <h2 id="monthTitle">2026 年 9 月</h2>
@@ -110,6 +111,7 @@
                     <div id="calendarEventColors" class="event-color-choices" aria-label="选择日程颜色"></div>
                   </label>
                 </div>
+                <label id="calendarEventNotesLabel" hidden>吉课说明<textarea id="calendarEventNotes" rows="4" maxlength="4000"></textarea></label>
                 <p id="calendarItemTypeHint" class="calendar-item-type-hint">待办可以设置日期和具体时间，仍会保留在「我的待办」</p>
                 <div class="project-form-actions calendar-editor-actions">
                   <button id="deleteCalendarEventButton" type="button" class="danger-button" hidden>删除日程</button>
@@ -122,8 +124,12 @@
         </aside>
       </section>
 
-      <section class="todo-panel panel">
+      <div id="panelSplitter" class="panel-splitter no-drag" role="separator" aria-orientation="vertical"
+           aria-label="调整日历和待办宽度" aria-controls="todoPanel" aria-valuenow="38" tabindex="0"
+           title="左右拖动调整两栏宽度"></div>
+      <section id="todoPanel" class="todo-panel panel">
         <header class="topbar drag-region">
+          <button id="macHideButton" class="mac-close-button no-drag" type="button" aria-label="隐藏窗口" title="隐藏窗口"></button>
           <div class="brand">
             <span class="brand-mark" aria-hidden="true">
               <svg class="luma-bulb" viewBox="0 0 24 24" fill="none">
@@ -297,7 +303,7 @@
         <div class="modal-title"><div><h3>Luma Todo</h3><p class="eyebrow">偏好设置</p></div><button id="closeSettingsButton" type="button" class="icon-button settings-close-button" aria-label="关闭设置" title="关闭">×</button></div>
         <div class="settings-list">
           <section class="settings-section">
-            <div><strong>开机自动显示</strong><small>登录 Windows 后显示桌面小组件</small></div>
+            <div><strong>开机自动显示</strong><small>登录系统后显示桌面小组件</small></div>
             <label class="switch"><input id="autoStartToggle" type="checkbox" /><span></span></label>
           </section>
           <section class="settings-section opacity-setting">
@@ -308,6 +314,10 @@
             </div>
           </section>
           <input id="lightModeToggle" type="checkbox" hidden />
+          <section class="settings-section">
+            <div><strong>生活记录（LifeLog）</strong><small>在日历与日期详情中显示生活记录</small></div>
+            <label class="switch"><input id="lifeLogEnabledToggle" type="checkbox" checked aria-label="开启生活记录" /><span></span></label>
+          </section>
           <section class="settings-section">
             <div><strong>点击关闭时</strong><small>仍在后台运行</small></div>
             <select id="closeActionSelect" aria-label="点击关闭时">
@@ -330,7 +340,7 @@
           </section>
         </div>
         <details id="privateExtensionsSettings" class="local-settings private-extension-settings" hidden>
-          <summary>私人扩展 <span id="privateExtensionSummary">未启用</span></summary>
+          <summary>插件 <span id="privateExtensionSummary">未启用</span></summary>
           <div class="local-settings-body private-extension-body">
             <p class="local-hint">私人扩展不随公开版 Luma 提供。输入收到的授权码后，可安装对应的 .luma-plugin 文件。</p>
             <div class="private-extension-activation">
@@ -342,9 +352,9 @@
             <p id="privateExtensionStatus" class="settings-note private-extension-status"></p>
           </div>
         </details>
-        <details class="local-settings"><summary>账户与同步 <span>Google · Apple</span></summary>
+        <details class="local-settings"><summary>账户与同步 <span id="syncProviders">Apple</span></summary>
         <div class="sync-settings">
-          <section class="sync-card google-sync-card">
+          <section id="googleSyncSettings" class="sync-card google-sync-card" hidden>
             <div class="sync-card-header">
               <div class="google-logo">G</div>
               <div class="sync-copy"><strong>Google 同步</strong><small id="googleStatusText">正在检查状态…</small></div>
@@ -363,10 +373,10 @@
           <section class="sync-card apple-sync-card">
             <div class="apple-sync-heading">
               <div class="apple-logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18h10.2a3.8 3.8 0 0 0 .5-7.55 6.2 6.2 0 0 0-12.05-1.15A4.4 4.4 0 0 0 7 18Z"/></svg></div>
-              <div class="sync-copy"><strong>Apple 同步 <span class="experimental-badge">实验</span></strong><small>日程与待办</small></div>
+              <div class="sync-copy"><strong>iCloud 日历 <span class="experimental-badge">实验</span></strong></div>
             </div>
             <div class="apple-sync-row">
-              <div class="apple-sync-kind"><span>日程与待办</span><small id="icloudStatusText">正在检查状态…</small></div>
+              <div class="apple-sync-kind"><small id="icloudStatusText" role="status">正在检查状态…</small></div>
               <div class="sync-actions">
                 <button id="connectIcloud" type="button" class="soft-button">连接</button>
                 <button id="disconnectIcloud" type="button" class="soft-button" hidden>断开</button>
@@ -382,13 +392,39 @@
                 <option value="">选择 iCloud 日历…</option>
               </select>
             </div>
-            <p id="icloudNote" class="settings-note apple-sync-note">连接 iCloud Calendar。</p>
+            <p id="icloudNote" class="settings-note apple-sync-note" role="status"></p>
             <button id="resolveIcloudConflicts" type="button" class="soft-button" hidden>处理同步冲突</button>
             <details id="icloudFailures" hidden>
               <summary class="settings-note">查看同步失败事项</summary>
               <ul id="icloudFailureList" class="settings-note"></ul>
               <p class="settings-note">处理原因后，点击“同步”重试。</p>
             </details>
+          </section>
+          <section id="remindersSettings" class="sync-card reminders-sync-card" hidden>
+            <div class="sync-card-header">
+              <div class="apple-logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M10 6h11M10 12h11M10 18h11"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg></div>
+              <div class="sync-copy"><strong>Apple 提醒事项</strong></div>
+              <button id="remindersAuthorize" type="button" class="soft-button">授权</button>
+            </div>
+            <div id="remindersListRow" class="icloud-calendar-target" hidden>
+              <label for="remindersList">待办列表</label>
+              <select id="remindersList"></select>
+            </div>
+            <div class="sync-actions reminders-sync-actions">
+              <button id="remindersEnable" type="button" class="soft-button" hidden>启用同步</button>
+              <button id="remindersSync" type="button" class="soft-button" hidden>立即同步</button>
+              <button id="remindersPause" type="button" class="soft-button" hidden>暂停</button>
+            </div>
+            <p id="remindersStatus" class="settings-note sync-note" role="status" aria-live="polite"></p>
+            <div id="remindersConflict" hidden>
+              <p id="remindersConflictReason" class="settings-note"></p>
+              <p id="remindersConflictLocal" class="settings-note"></p>
+              <p id="remindersConflictRemote" class="settings-note"></p>
+              <div class="sync-actions">
+                <button id="remindersKeepLocal" type="button" class="soft-button">保留 Luma</button>
+                <button id="remindersKeepRemote" type="button" class="soft-button">采用 Apple</button>
+              </div>
+            </div>
           </section>
         </div>
         </details>
@@ -414,6 +450,9 @@
     <script src="src/lifelog-boot.js"></script>
     <script src="src/cn-holidays.js"></script>
     <script src="src/icloud-state.js"></script>
+    <script src="src/apple-reminders-state.js"></script>
+    <script src="src/apple-reminders-ui.js"></script>
+    <script src="src/project-list-drag.js"></script>
     <script src="src/google-state.js"></script>
     <script src="src/private-extensions.js"></script>
     <script src="src/app.js"></script>

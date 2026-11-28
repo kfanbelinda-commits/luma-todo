@@ -1,8 +1,8 @@
 const COLORS = [
-  '#d94f70', '#f06a3f', '#e2c94c', '#4fa56f', '#7289f5', '#8b6ef5',
-  '#ef7180', '#f58a3d', '#c5cf52', '#4aa6a1', '#8796cf', '#a88478',
-  '#e95736', '#f0a85a', '#82b45b', '#4da7c9', '#aa98cf', '#8b8e92',
-  '#df8278', '#f3bd55', '#4fb58f', '#5d8de0', '#a878ad', '#b5a99b',
+  '#b83242', '#7a2234', '#d45079', '#de7b8c', '#d96438', '#e58a2e',
+  '#d4a22a', '#b7a832', '#b26e3a', '#7d4e34', '#9e7e67', '#a8655e',
+  '#6c8c38', '#3f8f5c', '#246850', '#3ea688', '#24858d', '#3395ba',
+  '#3474d6', '#24427a', '#5661d1', '#8255c8', '#8c4b7e', '#4f5866',
 ];
 const WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'];
 const DEFAULT_EVENT_COLOR = '#91a9c7';
@@ -48,6 +48,7 @@ const seedState = {
   tasks: [],
   googleDeletedItems: [],
   icloudDeletedItems: [],
+  appleReminderDeletedItems: [],
 };
 
 let state = structuredClone(seedState);
@@ -67,6 +68,9 @@ let pendingReminderTaskId = null;
 let draggedTaskId = null;
 let draggedCalendarEvent = null;
 let draggedProjectId = null;
+const isMac = window.luma?.platform === 'darwin';
+if (isMac) document.documentElement.dataset.platform = 'darwin';
+const googleSyncAvailable = !isMac;
 let selectedProjectColor = COLORS[0];
 let editingProjectId = null;
 let editingScheduleTaskId = null;
@@ -89,6 +93,14 @@ let privateExtensionsRevealed = false;
 function normalizeState(input) {
   if (!input || !Array.isArray(input.tasks) || !Array.isArray(input.projects)) return structuredClone(seedState);
   input.settings ??= {};
+  const reminders = input.settings.appleReminders;
+  if (reminders && (typeof reminders.list?.id !== 'string' || !reminders.list.id
+    || typeof reminders.list.sourceId !== 'string' || !reminders.list.sourceId)) {
+    delete input.settings.appleReminders;
+  }
+  input.appleReminderDeletedItems = Array.isArray(input.appleReminderDeletedItems)
+    ? input.appleReminderDeletedItems.filter((entry) => entry?.id && entry?.task?.appleReminder)
+    : [];
   input.googleDeletedItems = Array.isArray(input.googleDeletedItems)
     ? input.googleDeletedItems
       .filter((item) => item && (item.googleTaskId || item.googleCalendarEventId))
@@ -125,6 +137,7 @@ function normalizeState(input) {
   input.settings.alwaysOnTop = Boolean(input.settings.alwaysOnTop ?? input.settings.desktopPinned);
   delete input.settings.desktopPinned;
   input.settings.lightMode = Boolean(input.settings.lightMode);
+  input.settings.lifeLogEnabled = input.settings.lifeLogEnabled !== false;
   if (typeof LumaAppearance !== 'undefined') Object.assign(input.settings, LumaAppearance.normalize(input.settings));
   else if (input.settings.palette != null) input.settings.palette = String(input.settings.palette);
   input.settings.collapsedProjectIds = Array.isArray(input.settings.collapsedProjectIds)
@@ -161,13 +174,15 @@ function normalizeState(input) {
   return input;
 }
 
-async function persist() {
+async function persist({ scheduleReminders = true, scheduleIcloud = true } = {}) {
   await window.luma?.save(state);
+  if (scheduleReminders) scheduleReminderSync();
+  if (scheduleIcloud) scheduleIcloudSync();
 }
 
 function renderPrivateExtensionStatus(status = privateExtensionStatus, force = false) {
   privateExtensionStatus = status || {activated:false,plugins:[]};
-  $('#privateExtensionsSettings').hidden = !(privateExtensionsRevealed || privateExtensionStatus.activated || privateExtensionStatus.plugins.length);
+  $('#privateExtensionsSettings').hidden = !(isMac || privateExtensionsRevealed || privateExtensionStatus.activated || privateExtensionStatus.plugins.length);
   $('#privateExtensionSummary').textContent = privateExtensionStatus.plugins.length ? '已安装 '+privateExtensionStatus.plugins.length+' 个' : privateExtensionStatus.activated ? '已保存授权' : '未启用';
   $('#installPrivateExtension').hidden = !privateExtensionStatus.activated;
   window.LumaExtensions.setStatus(privateExtensionStatus,force);
@@ -510,8 +525,10 @@ function renderHeader() {
 
   const displayDate = taskDateFilter ? fromDateKey(taskDateFilter) : new Date();
   const lunar = formatLunarDate(displayDate);
-  const dateText = `${displayDate.getMonth() + 1}月${displayDate.getDate()}日 周${WEEKDAYS[displayDate.getDay()]}`;
-  dateSummaryText.textContent = dateText;
+  const shortDate = `${displayDate.getMonth() + 1}月${displayDate.getDate()}日`;
+  const weekdayText = `周${WEEKDAYS[displayDate.getDay()]}`;
+  const dateText = `${shortDate} ${weekdayText}`;
+  dateSummaryText.innerHTML = `${shortDate}<span class="date-summary-weekday"> ${weekdayText}</span>`;
   dateSummary.classList.toggle('filtered-date', Boolean(taskDateFilter));
   dateSummary.classList.toggle('expanded', expanded);
   dateSummary.setAttribute('aria-expanded', String(expanded));
@@ -562,11 +579,21 @@ function applyColorMode(lightMode) {
   return enabled;
 }
 
+function applyLifeLogEnabled(enabled) {
+  const active = enabled !== false;
+  document.documentElement.dataset.lifelog = active ? 'on' : 'off';
+  const toggle = $('#lifeLogEnabledToggle');
+  if (toggle) toggle.checked = active;
+  window.LumaLifelog?.setEnabled?.(active);
+  return active;
+}
+
 function taskElement(task) {
   const project = projectById(task.projectId);
   const externalCalendar = Boolean(task.googleCalendarExternal || task.syncTarget === 'external-calendar');
   const pendingCompletion = isTaskPendingCompletion(task.id);
   const visuallyCompleted = task.completed || pendingCompletion;
+  const canDrag = !visuallyCompleted && !externalCalendar;
   const item = document.createElement('article');
   item.className = `task-item${visuallyCompleted ? ' completed' : ''}${pendingCompletion ? ' pending-completion' : ''}${externalCalendar ? ' external-calendar-event' : ''}${activeTaskMenuId === task.id ? ' menu-open' : ''}`;
   item.draggable = false;
@@ -582,7 +609,7 @@ function taskElement(task) {
   if (task.dueDate) scheduleParts.push(task.dueDate === dayOffset(0) ? '今天' : formatShortDate(task.dueDate));
 
   item.innerHTML = `
-    <span class="task-drag-handle" draggable="${!visuallyCompleted && !externalCalendar}" title="拖动调整顺序" aria-hidden="true">⠿</span>
+    <span class="task-drag-handle no-drag" draggable="${canDrag && !isMac}" ${canDrag && isMac ? 'data-list-drag="task"' : ''} ${canDrag ? '' : 'data-drag-disabled'} title="拖动调整顺序" aria-hidden="true">⠿</span>
     <button class="check" aria-label="${externalCalendar ? 'Google Calendar 事件' : (visuallyCompleted ? '恢复任务' : '完成任务')}"${externalCalendar ? ' disabled' : ''}></button>
     <div class="task-copy">
       <input class="task-title" value="${escapeAttribute(task.title)}" aria-label="任务标题"${externalCalendar ? ' readonly' : ''} />
@@ -603,7 +630,7 @@ function taskElement(task) {
     openTaskMenu(task.id, event.currentTarget);
   });
   item.addEventListener('dragstart', (event) => {
-    if (event.target !== item.querySelector('.task-drag-handle') || visuallyCompleted || externalCalendar) {
+    if (isMac || event.target !== item.querySelector('.task-drag-handle') || !canDrag) {
       event.preventDefault();
       return;
     }
@@ -657,12 +684,14 @@ function renderProjects() {
     const projectCollapsed = collapsedProjects.has(project.id);
     const group = document.createElement('section');
     group.className = `project-group${projectCollapsed ? ' collapsed' : ''}`;
+    group.dataset.projectId = project.id;
     group.style.setProperty('--group-color', project.color);
     group.innerHTML = `
       <header class="project-header">
-        <div class="project-title" role="button" tabindex="0" draggable="true" aria-expanded="${String(!projectCollapsed)}" title="点击展开/收起，拖拽排序，双击编辑分类"><span class="project-color-dot" aria-hidden="true"></span><span class="project-name">${escapeAttribute(project.name)}</span><button class="project-collapse" type="button" tabindex="-1" aria-hidden="true"></button><span class="project-progress">${completed.length}/${relevant.length || 0}</span></div>
+        <div class="project-title" role="button" tabindex="0" draggable="${!isMac}" aria-expanded="${String(!projectCollapsed)}" title="点击展开或收起，双击编辑分类">${isMac ? '<span class="project-drag-handle no-drag" data-list-drag="project" title="拖动调整分类顺序" aria-hidden="true">⠿</span>' : ''}<span class="project-color-dot" aria-hidden="true"></span><span class="project-name">${escapeAttribute(project.name)}</span><button class="project-collapse" type="button" tabindex="-1" aria-hidden="true"></button></div>
         <div class="project-header-actions">
-          <button class="project-add-task" type="button" aria-label="在${escapeAttribute(project.name)}中添加待办" title="添加待办">＋</button>
+          <button class="project-more" type="button" aria-label="编辑分类 ${escapeAttribute(project.name)}" title="编辑分类"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="8" r="1.15"/><circle cx="8" cy="8" r="1.15"/><circle cx="12.5" cy="8" r="1.15"/></svg></button>
+          <button class="project-add-task" type="button" aria-label="在${escapeAttribute(project.name)}中添加待办" title="添加待办"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" aria-hidden="true"><path d="M4 8h8M8 4v8"/></svg></button>
         </div>
       </header>
       <div class="task-list" data-project-id="${project.id}"></div>
@@ -714,7 +743,7 @@ function renderProjects() {
       toggleProjectCollapsed();
     });
     collapseButton.addEventListener('dblclick', (event) => event.stopPropagation());
-    projectTitle.draggable = !systemCalendarProject;
+    projectTitle.draggable = !isMac;
     projectTitle.addEventListener('dragstart', (event) => {
       projectWasDragged = true;
       draggedProjectId = project.id;
@@ -729,7 +758,7 @@ function renderProjects() {
       setTimeout(() => { projectWasDragged = false; }, 0);
     });
     projectTitle.addEventListener('click', (event) => {
-      if (event.target.closest('.project-collapse') || projectWasDragged) return;
+      if (event.target.closest('.project-collapse, .project-drag-handle') || projectWasDragged) return;
       clearTimeout(projectTitleClickTimer);
       projectTitleClickTimer = setTimeout(() => {
         projectTitleClickTimer = null;
@@ -737,7 +766,7 @@ function renderProjects() {
       }, 180);
     });
     if (!systemCalendarProject) projectTitle.addEventListener('dblclick', (event) => {
-      if (event.target.closest('.project-collapse')) return;
+      if (event.target.closest('.project-collapse, .project-drag-handle')) return;
       clearTimeout(projectTitleClickTimer);
       projectTitleClickTimer = null;
       openProjectDialog(project.id);
@@ -781,6 +810,7 @@ function renderProjects() {
       await reorderProject(draggedProjectId, project.id, after);
       draggedProjectId = null;
     });
+    group.querySelector('.project-more').addEventListener('click', () => openProjectDialog(project.id));
     const projectAddButton = group.querySelector('.project-add-task');
     projectAddButton.hidden = systemCalendarProject;
     projectAddButton.addEventListener('click', async () => {
@@ -837,6 +867,7 @@ window.addEventListener('resize', () => {
 function changeCalendarMonth(offset, animate = true) {
   if (!offset) return;
   calendarDetailDate = null;
+  window.LumaExtensions?.closeWindow?.();
   calendarCursor = new Date(calendarCursor.getFullYear(), calendarCursor.getMonth() + offset, 1);
   renderCalendar();
   if (animate) animateCalendarMonth(offset);
@@ -844,6 +875,7 @@ function changeCalendarMonth(offset, animate = true) {
 
 function goToCurrentCalendarMonth() {
   calendarDetailDate = null;
+  window.LumaExtensions?.closeWindow?.();
   const now = new Date();
   const currentIndex = calendarCursor.getFullYear() * 12 + calendarCursor.getMonth();
   const targetIndex = now.getFullYear() * 12 + now.getMonth();
@@ -1145,6 +1177,7 @@ function closeCalendarDetail() {
   calendarDetailViewMode = 'detail';
   editingCalendarEventId = null;
   closeTimePickers();
+  window.LumaExtensions?.closeWindow?.();
   const detail = $('#calendarDetail');
   $('#calendarPanel')?.classList.remove('calendar-detail-open');
   detail.classList.add('hidden');
@@ -1155,8 +1188,8 @@ function closeCalendarDetail() {
 function applyCalendarDetailHeight(detail, panel) {
   if (!detail || !panel) return;
   const panelRect = panel.getBoundingClientRect();
-  const maxH = Math.max(280, panelRect.height - 72);
-  const minH = 280;
+  const maxH = Math.max(280, panelRect.height - 56);
+  const minH = calendarDetailViewMode === 'editor' ? Math.min(520, maxH) : 280;
   let h = calendarDetailHeight || Math.min(560, maxH);
   h = Math.max(minH, Math.min(h, maxH));
   detail.style.setProperty('--calendar-detail-height', `${Math.round(h)}px`);
@@ -1164,13 +1197,63 @@ function applyCalendarDetailHeight(detail, panel) {
   detail.style.bottom = 'auto';
 }
 
-function positionCalendarDetail() {
+let extensionAnchorSyncFrame = 0;
+let pendingExtensionDateSync = false;
+
+function calendarDetailAnchorRect({ ensurePositioned = false } = {}) {
   const detail = $('#calendarDetail');
   const panel = $('#calendarPanel');
-  const selectedCell = calendarDetailDate
-    ? panel?.querySelector(`.calendar-day[data-date="${calendarDetailDate}"]`)
-    : null;
-  if (!detail || !panel || !selectedCell || detail.classList.contains('hidden')) return;
+  if (!detail || !panel || !expanded || !calendarDetailDate || detail.classList.contains('hidden')) return null;
+  if (ensurePositioned) positionCalendarDetail({ syncExtension: false });
+  const panelRect = panel.getBoundingClientRect();
+  const width = detail.offsetWidth;
+  const height = detail.offsetHeight;
+  if (width <= 0 || height <= 0) return null;
+  return {
+    x: Math.round(panelRect.left + panel.clientLeft + detail.offsetLeft),
+    y: Math.round(panelRect.top + panel.clientTop + detail.offsetTop),
+    width: Math.round(width),
+    height: Math.round(height),
+  };
+}
+
+function scheduleExtensionWindowSync(options = {}) {
+  if (options?.syncDate) pendingExtensionDateSync = true;
+  if (extensionAnchorSyncFrame) return;
+  extensionAnchorSyncFrame = requestAnimationFrame(() => {
+    extensionAnchorSyncFrame = 0;
+    const syncDate = pendingExtensionDateSync;
+    pendingExtensionDateSync = false;
+    window.LumaExtensions?.syncWindowAnchor?.({ syncDate });
+  });
+}
+
+function findVisibleCalendarDateCell(panel, dateKey) {
+  if (!panel || !dateKey) return null;
+  if (panel.classList.contains('is-lifelog')) {
+    const lifelogCell = panel.querySelector(`.lifelog-cell[data-date="${dateKey}"]`);
+    if (lifelogCell?.offsetWidth) return lifelogCell;
+  }
+  if (panel.classList.contains('is-week')) {
+    const weekCell = panel.querySelector(`#weekBoard [data-date="${dateKey}"]`);
+    if (weekCell?.offsetWidth) return weekCell;
+  }
+  const monthCell = panel.querySelector(`.calendar-day[data-date="${dateKey}"]`);
+  if (monthCell?.offsetWidth) return monthCell;
+  return monthCell;
+}
+
+function positionCalendarDetail(options) {
+  const syncExtension = !(options && typeof options === 'object' && options.syncExtension === false);
+  const detail = $('#calendarDetail');
+  const panel = $('#calendarPanel');
+  const selectedCell = findVisibleCalendarDateCell(panel, calendarDetailDate);
+  if (!detail || !panel || detail.classList.contains('hidden')) return;
+  if (!selectedCell || (!selectedCell.offsetWidth && !selectedCell.offsetHeight)) {
+    applyCalendarDetailHeight(detail, panel);
+    if (syncExtension) scheduleExtensionWindowSync();
+    return;
+  }
 
   applyCalendarDetailHeight(detail, panel);
 
@@ -1200,6 +1283,7 @@ function positionCalendarDetail() {
   detail.style.left = `${Math.round(left)}px`;
   detail.style.top = `${Math.round(top)}px`;
   detail.style.right = 'auto';
+  if (syncExtension) scheduleExtensionWindowSync();
 }
 
 function bindCalendarDetailResize() {
@@ -1218,6 +1302,7 @@ function bindCalendarDetailResize() {
     calendarDetailHeight = next;
     detail.style.setProperty('--calendar-detail-height', `${Math.round(next)}px`);
     detail.style.height = `${Math.round(next)}px`;
+    scheduleExtensionWindowSync();
   };
 
   const stop = () => {
@@ -1254,6 +1339,7 @@ function bindCalendarDetailResize() {
     calendarDetailHeight = Math.max(280, Math.min((calendarDetailHeight || detail.getBoundingClientRect().height) + delta, maxH));
     detail.style.setProperty('--calendar-detail-height', `${Math.round(calendarDetailHeight)}px`);
     detail.style.height = `${Math.round(calendarDetailHeight)}px`;
+    scheduleExtensionWindowSync();
     try { localStorage.setItem('luma.calendarDetailHeight', String(Math.round(calendarDetailHeight))); } catch (_) {}
   });
 }
@@ -1271,6 +1357,7 @@ function openCalendarDetail(dateKey) {
   renderCalendar();
   renderCalendarDetail();
   setCalendarDetailView('detail');
+  scheduleExtensionWindowSync({ syncDate: true });
 }
 
 function renderCalendarDetail() {
@@ -1430,6 +1517,7 @@ function updateCalendarItemDialogMode() {
   $('#calendarTaskEndTimeLabel').hidden = !eventMode;
   $('#calendarTaskProjectLabel').hidden = eventMode;
   $('#calendarEventColorLabel').hidden = !eventMode;
+  $('#calendarEventNotesLabel').hidden = !eventMode || (!$('#calendarEventNotes').value && !$('#calendarEventNotesLabel').dataset.imported);
 
   document.querySelectorAll('[data-calendar-mode]').forEach((button) => {
     const active = button.dataset.calendarMode === calendarCreateMode;
@@ -1462,7 +1550,7 @@ function updateCalendarItemDialogMode() {
   if (editingCalendarEventId) $('#deleteCalendarEventButton').textContent = '删除事项';
 }
 
-function openCalendarTaskDialog(dateKey, mode = 'todo', itemId = null) {
+function openCalendarTaskDialog(dateKey, mode = 'todo', itemId = null, draft = null) {
   const editingItem = itemId
     ? state.tasks.find((task) => task.id === itemId && !task.googleCalendarExternal && task.syncTarget !== 'external-calendar')
     : null;
@@ -1483,23 +1571,26 @@ function openCalendarTaskDialog(dateKey, mode = 'todo', itemId = null) {
     : (mode === 'event' ? 'event' : 'todo');
   selectedEventColor = editingEvent ? eventColorFor(editingItem) : DEFAULT_EVENT_COLOR;
 
-  $('#calendarTaskTitle').value = editingItem?.title || '';
+  $('#calendarTaskTitle').value = editingItem?.title || draft?.title || '';
   $('#calendarTaskDate').value = editingItem?.dueDate || dateKey;
   $('#calendarTaskEndDate').value = editingEvent
     ? (editingItem.endDate || editingItem.dueDate || dateKey)
-    : dateKey;
+    : (draft?.endDate || dateKey);
   $('#calendarTaskTime').value = editingItem
     ? (editingEvent ? (editingItem.time || '全天') : (editingItem.time || ''))
-    : (calendarCreateMode === 'event' ? '全天' : '');
+    : (draft?.time || (calendarCreateMode === 'event' ? '全天' : ''));
   $('#calendarTaskEndTime').value = editingEvent
     ? (editingItem.time ? (editingItem.endTime || addMinutesToTime(editingItem.time, 30)) : '全天')
-    : (calendarCreateMode === 'event' ? '全天' : '');
+    : (draft?.endTime || (calendarCreateMode === 'event' ? '全天' : ''));
+  $('#calendarEventNotes').value = (editingEvent && editingItem.notes) || draft?.notes || '';
+  $('#calendarEventNotesLabel').dataset.imported = draft || editingItem?.notes ? 'true' : '';
   $('#calendarTaskProject').innerHTML = projectOptions(editingItem && !editingEvent ? editingItem.projectId : 'inbox');
 
   renderCalendar();
   renderCalendarDetail();
   updateCalendarItemDialogMode();
   setCalendarDetailView('editor');
+  scheduleExtensionWindowSync({ syncDate: true });
   requestAnimationFrame(() => $('#calendarTaskTitle').focus());
 }
 
@@ -1509,6 +1600,7 @@ async function createCalendarTask(event) {
   if (!title) return;
 
   const eventMode = calendarCreateMode === 'event';
+  const notes = eventMode ? $('#calendarEventNotes').value.trim() : '';
   const rawStartTime = String($('#calendarTaskTime').value || '').trim();
   const allDay = eventMode && (!rawStartTime || rawStartTime === '全天');
   let time = '';
@@ -1564,6 +1656,7 @@ async function createCalendarTask(event) {
 
   if (editingCalendarEventId) {
     const task = state.tasks.find((item) => item.id === editingCalendarEventId);
+    if (eventMode && LumaAppleReminders.ownsTask(task, state.settings)) return;
     if (task && !task.googleCalendarExternal && task.syncTarget !== 'external-calendar') {
       task.title = title;
       task.dueDate = dueDate;
@@ -1587,6 +1680,8 @@ async function createCalendarTask(event) {
         task.syncTarget = 'tasks';
       }
 
+      if (notes) task.notes = notes;
+      else if (task.notes) delete task.notes;
       task.updatedAt = Date.now();
       editingCalendarEventId = null;
       calendarDetailDate = dueDate;
@@ -1614,6 +1709,7 @@ async function createCalendarTask(event) {
     updatedAt: Date.now(),
     order: Date.now(),
     syncTarget: eventMode ? 'calendar' : 'tasks',
+    ...(notes ? { notes } : {}),
   };
 
   state.tasks.push(task);
@@ -2020,6 +2116,7 @@ function openTaskMenu(taskId, anchor) {
   const task = state.tasks.find((item) => item.id === taskId);
   if (!task) return;
   const externalCalendar = Boolean(task.googleCalendarExternal || task.syncTarget === 'external-calendar');
+  const reminderOwned = LumaAppleReminders.ownsTask(task, state.settings);
   activeTaskMenuId = taskId;
   document.querySelectorAll('.task-item.menu-open').forEach((item) => item.classList.remove('menu-open'));
   document.querySelectorAll('.task-more[aria-expanded="true"]').forEach((button) => button.setAttribute('aria-expanded', 'false'));
@@ -2030,11 +2127,13 @@ function openTaskMenu(taskId, anchor) {
   $('#taskScheduleAction').hidden = externalCalendar;
   $('#taskProjectChoices').closest('.task-menu-section').hidden = externalCalendar;
   $('#taskDeleteAction').hidden = externalCalendar;
-  $('#taskConvertEventAction').hidden = externalCalendar || task.completed || isCalendarEvent(task);
-  $('#taskCalendarAction').disabled = externalCalendar;
+  $('#taskConvertEventAction').hidden = externalCalendar || reminderOwned || task.completed || isCalendarEvent(task);
+  $('#taskCalendarAction').hidden = !googleSyncAvailable && !externalCalendar && !reminderOwned;
+  $('#taskCalendarAction').disabled = externalCalendar || reminderOwned;
   $('#taskCalendarAction').innerHTML = externalCalendar
     ? `<span>来自 ${escapeAttribute(task.googleCalendarName || 'Google Calendar')}</span><small>只读同步</small>`
-    : `<span>同步到 Google Calendar</span><small>${state.settings.googleConnected ? (task.syncTarget === 'calendar' ? '已选择' : '未选择') : '未连接'}</small>`;
+    : reminderOwned ? '<span>Apple 提醒事项</span><small>待办同步</small>'
+      : `<span>同步到 Google Calendar</span><small>${state.settings.googleConnected ? (task.syncTarget === 'calendar' ? '已选择' : '未选择') : '未连接'}</small>`;
   const choices = $('#taskProjectChoices');
   choices.innerHTML = '';
   [...state.projects].filter((project) => project.id !== 'google-calendar').sort((a, b) => a.order - b.order).forEach((project) => {
@@ -2064,6 +2163,7 @@ function openTaskMenu(taskId, anchor) {
 async function convertTaskToCalendarEvent(taskId) {
   const task = state.tasks.find((item) => item.id === taskId);
   if (!task || task.completed || isCalendarEvent(task) || task.googleCalendarExternal || task.syncTarget === 'external-calendar') return;
+  if (LumaAppleReminders.ownsTask(task, state.settings)) return;
   task.itemType = 'event';
   task.dueDate = task.dueDate || dayOffset(0);
   task.endDate = task.dueDate;
@@ -2078,8 +2178,10 @@ async function convertTaskToCalendarEvent(taskId) {
 }
 
 async function toggleTaskCalendar() {
+  if (!googleSyncAvailable) return;
   const task = state.tasks.find((item) => item.id === activeTaskMenuId);
   if (!task || task.googleCalendarExternal || task.syncTarget === 'external-calendar') return;
+  if (LumaAppleReminders.ownsTask(task, state.settings)) return;
   if (!state.settings.googleConnected) {
     closeTaskMenu();
     $('#googleNote').textContent = 'Google Calendar 尚未连接。配置 Google OAuth 凭据后，才可以同步任务。';
@@ -2099,7 +2201,7 @@ async function deleteTask(id) {
   if (task?.googleCalendarExternal || task?.syncTarget === 'external-calendar') return;
 
   let googleDeleteEntry = null;
-  if (task && (task.googleCalendarEventId || task.googleTaskId)) {
+  if (googleSyncAvailable && task && (task.googleCalendarEventId || task.googleTaskId)) {
     googleDeleteEntry = {
       source: task.googleCalendarEventId ? 'calendar' : 'tasks',
       googleTaskId: String(task.googleTaskId || ''),
@@ -2115,7 +2217,12 @@ async function deleteTask(id) {
     state.googleDeletedItems.push(googleDeleteEntry);
   }
 
-  const icloudDeleteHref = task?.icloudHref || task?.icloudPendingHref;
+  const reminderOwned = LumaAppleReminders.ownsTask(task, state.settings);
+  if (task?.appleReminder) {
+    state.appleReminderDeletedItems = state.appleReminderDeletedItems.filter((entry) => entry.id !== task.id);
+    state.appleReminderDeletedItems.push(LumaAppleReminders.deletionFor(task));
+  }
+  const icloudDeleteHref = reminderOwned ? null : (task?.icloudHref || task?.icloudPendingHref);
   if (icloudDeleteHref && task?.icloudCalendarUrl) {
     state.icloudDeletedItems ??= [];
     state.icloudDeletedItems = state.icloudDeletedItems.filter((item) => item.href !== icloudDeleteHref);
@@ -2206,10 +2313,13 @@ async function toggleExpanded(force) {
   const app = $('#app');
   const calendarPanel = $('#calendarPanel');
   const toggleButton = $('#dateSummary');
-  const todoWidth = document.querySelector('.todo-panel').getBoundingClientRect().width;
+  const todoWidth = Math.round(document.querySelector('.todo-panel').getBoundingClientRect().width);
 
   calendarTransitioning = true;
-  app.style.setProperty('--todo-column-width', `${Math.round(todoWidth)}px`);
+  app.style.setProperty('--transition-todo-width', `${todoWidth}px`);
+  if (nextExpanded && todoWidth >= 280) {
+    app.style.setProperty('--todo-column-width', `${todoWidth}px`);
+  }
   app.classList.add('calendar-transition');
   calendarPanel.setAttribute('aria-hidden', 'true');
   toggleButton.disabled = true;
@@ -2218,10 +2328,11 @@ async function toggleExpanded(force) {
   try {
     // Paint the hidden transition state before resizing the transparent window.
     await new Promise((resolve) => requestAnimationFrame(resolve));
-    await window.luma?.setExpanded(nextExpanded);
+    await window.luma?.setExpanded({ expanded: nextExpanded, todoWidth });
     expanded = nextExpanded;
     if (!expanded) {
       calendarDetailDate = null;
+      window.LumaExtensions?.closeWindow?.();
       $('#calendarPanel')?.classList.remove('calendar-detail-open');
     }
     app.classList.toggle('expanded', expanded);
@@ -2242,28 +2353,128 @@ async function toggleExpanded(force) {
   }
 }
 
+function bindPanelSplitter() {
+  const app = $('#app');
+  const calendar = $('#calendarPanel');
+  const todo = $('#todoPanel');
+  const splitter = $('#panelSplitter');
+  const key = 'luma.todoColumnWidthPx';
+  const savedPx = Number(localStorage.getItem(key));
+  if (savedPx >= 320 && savedPx <= 900) app.style.setProperty('--todo-column-width', `${Math.round(savedPx)}px`);
+
+  const totalWidth = () => calendar.offsetWidth + splitter.offsetWidth + todo.offsetWidth;
+  const todoPercent = () => 100 * todo.offsetWidth / totalWidth();
+  const setTodoWidth = (width) => {
+    const clamped = Math.max(320, Math.min(Math.round(width), Math.max(320, totalWidth() - 440 - splitter.offsetWidth)));
+    app.style.setProperty('--todo-column-width', `${clamped}px`);
+  };
+  const save = () => {
+    try { localStorage.setItem(key, String(Math.round(todo.offsetWidth))); } catch {}
+  };
+
+  const observer = new ResizeObserver(() => {
+    if (!splitter.offsetWidth) return;
+    const percent = Math.round(todoPercent());
+    splitter.setAttribute('aria-valuenow', String(percent));
+    splitter.setAttribute('aria-valuetext', '待办宽度 ' + percent + '%');
+    if (calendarDetailDate) positionCalendarDetail();
+    requestAnimationFrame(fitAllCalendarCells);
+  });
+  observer.observe(calendar);
+
+  let drag = null;
+  splitter.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    splitter.focus({ preventScroll: true });
+    splitter.setPointerCapture(event.pointerId);
+    splitter.classList.add('is-dragging');
+    drag = { id: event.pointerId, x: event.clientX, width: todo.offsetWidth };
+  });
+  splitter.addEventListener('pointermove', (event) => {
+    if (event.pointerId === drag?.id) setTodoWidth(drag.width + drag.x - event.clientX);
+  });
+  const finish = (event) => {
+    if (event.pointerId !== drag?.id) return;
+    drag = null;
+    splitter.classList.remove('is-dragging');
+    if (splitter.offsetWidth) save();
+  };
+  splitter.addEventListener('pointerup', finish);
+  splitter.addEventListener('pointercancel', finish);
+  splitter.addEventListener('lostpointercapture', finish);
+  splitter.addEventListener('keydown', (event) => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    setTodoWidth(todo.offsetWidth + (event.key === 'ArrowLeft' ? 24 : -24));
+    save();
+  });
+}
+
 function renderColorChoices() {
   const host = $('#colorChoices');
   host.innerHTML = '';
+  const normalizedSelected = /^#[0-9a-f]{6}$/i.test(selectedProjectColor || '')
+    ? selectedProjectColor.toLowerCase()
+    : COLORS[0];
+  const isCustomSelected = !COLORS.some((c) => c.toLowerCase() === normalizedSelected);
+
+  const syncSelected = (nextColor) => {
+    selectedProjectColor = nextColor;
+    const target = nextColor.toLowerCase();
+    const matchedPreset = COLORS.some((c) => c.toLowerCase() === target);
+    host.querySelectorAll('.color-choice').forEach((choice) => {
+      const selected = choice.classList.contains('color-choice-custom')
+        ? !matchedPreset
+        : choice.dataset.color?.toLowerCase() === target;
+      choice.classList.toggle('selected', selected);
+      choice.setAttribute('aria-pressed', String(selected));
+    });
+  };
+
   COLORS.forEach((color) => {
     const button = document.createElement('button');
     button.type = 'button';
-    button.className = `color-choice${color === selectedProjectColor ? ' selected' : ''}`;
+    const isSelected = color.toLowerCase() === normalizedSelected;
+    button.className = `color-choice${isSelected ? ' selected' : ''}`;
     button.dataset.color = color;
     button.setAttribute('aria-label', `选择分类颜色 ${color}`);
-    button.setAttribute('aria-pressed', String(color === selectedProjectColor));
+    button.setAttribute('aria-pressed', String(isSelected));
     button.style.background = color;
     button.style.color = color;
-    button.addEventListener('click', () => {
-      selectedProjectColor = color;
-      host.querySelectorAll('.color-choice').forEach((choice) => {
-        const selected = choice.dataset.color === color;
-        choice.classList.toggle('selected', selected);
-        choice.setAttribute('aria-pressed', String(selected));
-      });
-    });
+    button.addEventListener('click', () => syncSelected(color));
     host.appendChild(button);
   });
+
+  const customLabel = document.createElement('label');
+  customLabel.className = `color-choice color-choice-custom${isCustomSelected ? ' selected' : ''}`;
+  customLabel.title = '自定义分类颜色';
+  customLabel.setAttribute('aria-label', '自定义分类颜色');
+  customLabel.setAttribute('aria-pressed', String(isCustomSelected));
+  customLabel.dataset.color = normalizedSelected;
+  if (isCustomSelected) {
+    customLabel.style.background = normalizedSelected;
+    customLabel.style.color = normalizedSelected;
+  }
+  const customInput = document.createElement('input');
+  customInput.type = 'color';
+  customInput.className = 'color-choice-native';
+  customInput.value = normalizedSelected;
+  customInput.setAttribute('aria-label', '选择自定义分类颜色');
+  customInput.addEventListener('input', (event) => {
+    const picked = String(event.target.value || '').toLowerCase();
+    if (!/^#[0-9a-f]{6}$/i.test(picked)) return;
+    customLabel.dataset.color = picked;
+    customLabel.style.background = picked;
+    customLabel.style.color = picked;
+    syncSelected(picked);
+  });
+  const customGlyph = document.createElement('span');
+  customGlyph.className = 'color-choice-custom-glyph';
+  customGlyph.setAttribute('aria-hidden', 'true');
+  customGlyph.textContent = '＋';
+  customLabel.append(customInput, customGlyph);
+  host.appendChild(customLabel);
 }
 
 async function saveProject(event) {
@@ -2271,7 +2482,7 @@ async function saveProject(event) {
   const name = $('#projectName').value.trim();
   if (!name) return;
   const selectedButtonColor = $('#colorChoices .color-choice.selected')?.dataset.color;
-  if (COLORS.includes(selectedButtonColor)) selectedProjectColor = selectedButtonColor;
+  if (/^#[0-9a-f]{6}$/i.test(selectedButtonColor || '')) selectedProjectColor = selectedButtonColor;
   const updatedAt = Date.now();
   if (editingProjectId) {
     const project = state.projects.find((item) => item.id === editingProjectId);
@@ -2448,6 +2659,7 @@ function showGoogleConflict(requestedIndex = 0) {
 }
 
 async function refreshGoogleStatus() {
+  if (!googleSyncAvailable) return;
   try {
     const status = await window.luma?.googleStatus();
     renderGoogleStatus(status);
@@ -2461,7 +2673,11 @@ async function refreshGoogleStatus() {
 
 let googleRequestInFlight = false;
 async function syncGoogle() {
-  if (googleRequestInFlight) return;
+  if (!googleSyncAvailable) return;
+  if (googleRequestInFlight || remindersInFlight) {
+    if (remindersInFlight) $('#googleNote').textContent = '提醒事项正在同步，请稍后再同步 Google。';
+    return;
+  }
   const button = $('#connectGoogle');
   const dispatchedState = structuredClone(state);
   googleRequestInFlight = true;
@@ -2595,8 +2811,11 @@ async function cleanupGoogleCalendarResidue() {
 }
 
 
+let icloudNeedsUnlock = false;
+
 function renderIcloudStatus(status) {
   const connected = Boolean(status && status.connected);
+  icloudNeedsUnlock = status?.needsUnlock === true;
   const calendars = Array.isArray(status && status.calendars) ? status.calendars : [];
   const credentialPanel = $('#icloudCredentialPanel');
   const calendarPanel = $('#icloudCalendarPanel');
@@ -2604,16 +2823,19 @@ function renderIcloudStatus(status) {
   const connectButton = $('#connectIcloud');
 
   $('#icloudStatusText').textContent = connected
-    ? '已连接 · ' + calendars.length + ' 个日历'
-    : ((status && status.demo) ? 'Demo 中不可连接' : '未连接');
+    ? '已连接'
+    : (icloudNeedsUnlock ? '已保存连接' : status?.demo ? '演示模式' : '未连接');
 
   connectButton.hidden = false;
-  connectButton.textContent = connected ? '同步' : '连接';
-  $('#disconnectIcloud').hidden = !connected;
-  credentialPanel.hidden = connected;
+  connectButton.textContent = connected ? '同步' : icloudNeedsUnlock ? '读取连接' : '连接';
+  $('#disconnectIcloud').hidden = !connected && !icloudNeedsUnlock;
+  credentialPanel.hidden = connected || icloudNeedsUnlock;
   calendarPanel.hidden = !connected;
 
-  if (connected) {
+  if (icloudNeedsUnlock) {
+    connectButton.disabled = false;
+    $('#icloudNote').textContent = '';
+  } else if (connected) {
     $('#icloudEmail').value = (status && status.email) || '';
     $('#icloudPassword').value = '';
 
@@ -2632,15 +2854,16 @@ function renderIcloudStatus(status) {
     }
 
     connectButton.disabled = false;
-    $('#icloudNote').textContent = calendarSelect.value
-      ? 'Luma 日程和有日期的待办将同步到所选 iCloud 日历。'
-      : '请选择用于 Luma 日程和待办的 iCloud 日历。';
+    icloudConnectedSession = true;
+    $('#icloudNote').textContent = calendarSelect.value ? '' : '请先选择同步日历。';
   } else if (status && status.demo) {
-    $('#icloudNote').textContent = '演示模式不会连接真实 iCloud 账户；请用 npm run start:icloud 测试。';
+    icloudConnectedSession = false;
+    $('#icloudNote').textContent = '演示模式无法连接 iCloud。';
     connectButton.disabled = true;
     calendarSelect.innerHTML = '<option value="">选择 iCloud 日历…</option>';
   } else {
-    $('#icloudNote').textContent = '使用 Apple 账户邮箱和 App 专用密码连接。';
+    icloudConnectedSession = false;
+    $('#icloudNote').textContent = '';
     connectButton.disabled = false;
     calendarSelect.innerHTML = '<option value="">选择 iCloud 日历…</option>';
   }
@@ -2665,6 +2888,11 @@ async function refreshUpdateStatus() {
     const info = await window.luma?.appVersion();
     if (!info) {
       status.textContent = '无法读取版本';
+      return;
+    }
+    if (info.manualUpdates) {
+      $('#checkUpdatesButton').hidden = true;
+      status.textContent = `当前 ${info.currentVersion} · 通过安装包更新`;
       return;
     }
     status.textContent = info.downloaded
@@ -2700,9 +2928,12 @@ async function connectIcloud() {
 
 function icloudConflictEntries() {
   const calendarUrl = $('#icloudCalendarSelect').value;
+  const checkingTodoMirrors = !state.settings?.appleReminders?.enabled;
   return [
-    ...state.tasks.filter((task) => task.icloudCalendarUrl === calendarUrl && task.icloudConflict),
-    ...(state.icloudDeletedItems || []).filter((item) => item.calendarUrl === calendarUrl && item.icloudConflict),
+    ...state.tasks.filter((task) => (checkingTodoMirrors || task.itemType === 'event')
+      && !task.appleReminder && task.icloudCalendarUrl === calendarUrl && task.icloudConflict),
+    ...(state.icloudDeletedItems || []).filter((item) => (checkingTodoMirrors || item.itemType === 'event')
+      && !item.task?.appleReminder && item.calendarUrl === calendarUrl && item.icloudConflict),
   ];
 }
 
@@ -2779,33 +3010,68 @@ function showIcloudConflict(requestedIndex = 0) {
   if (!$('#icloudConflictDialog').open) $('#icloudConflictDialog').showModal();
 }
 
+let icloudConnectedSession = false;
 let icloudRequestInFlight = false;
-async function syncIcloud() {
+let icloudSyncTimer = null;
+let icloudSyncPending = false;
+let lastIcloudSyncAt = 0;
+
+function scheduleIcloudSync(delay = 2500) {
+  const locked = typeof icloudNeedsUnlock !== 'undefined' && icloudNeedsUnlock;
+  if (!icloudConnectedSession || locked || !$('#icloudCalendarSelect')?.value) return;
+  if (icloudRequestInFlight) {
+    icloudSyncPending = true;
+    return;
+  }
+  if (typeof clearTimeout === 'function') clearTimeout(icloudSyncTimer);
+  if (typeof setTimeout === 'function') {
+    icloudSyncTimer = setTimeout(() => {
+      icloudSyncTimer = null;
+      void syncIcloud({ manual: false });
+    }, delay);
+  }
+}
+
+async function syncIcloud({ manual = true } = {}) {
   if (icloudRequestInFlight) return;
+  const googleBusy = typeof googleRequestInFlight !== 'undefined' && googleRequestInFlight;
+  if (remindersInFlight || googleBusy) {
+    if (manual) $('#icloudNote').textContent = '另一项同步正在进行，完成后将自动同步 iCloud 日历…';
+    scheduleIcloudSync(2500);
+    return;
+  }
   const button = $('#connectIcloud');
   const calendarUrl = $('#icloudCalendarSelect').value;
   if (!calendarUrl) {
-    $('#icloudNote').textContent = '请先选择要写入的 iCloud 日历。';
+    if (manual) $('#icloudNote').textContent = '请先选择要写入的 iCloud 日历。';
     return;
   }
 
   icloudRequestInFlight = true;
+  if (typeof clearTimeout === 'function') clearTimeout(icloudSyncTimer);
   const dispatchedState = structuredClone(state);
   button.disabled = true;
   $('#resolveIcloudConflicts').disabled = true;
-  $('#icloudNote').textContent = '正在同步 Luma 日程与待办到 iCloud…';
+  if (manual) $('#icloudNote').textContent = '正在同步 iCloud 日历…';
   try {
     const result = await window.luma?.icloudSync({ state: dispatchedState, calendarUrl });
     state = normalizeState(LumaIcloudState.mergeResult(dispatchedState, state, result.state));
-    await persist();
+    lastIcloudSyncAt = Date.now();
+    await persist({ scheduleIcloud: false });
     render();
     const summary = result.summary || {};
     const unreadableNote = summary.unreadable ? '；Apple 暂无法读取 ' + summary.unreadable + ' 项（已跳过）' : '';
-    $('#icloudNote').textContent =
-      '同步完成：从 iCloud 下载 ' + (summary.downloaded || 0) + ' 项、本地移除 ' + (summary.deleted || 0)
-      + ' 项；远端删除 ' + (summary.remoteDeleted || 0) + ' 项；上传新增 ' + (summary.created || 0) + '、更新 ' + (summary.updated || 0)
-      + '；失败 ' + (summary.failed || 0) + ' 项；冲突 ' + (summary.conflicts || 0) + ' 项' + unreadableNote + '。当前日程 ' + (summary.syncedEvents || 0) + ' 项，待办镜像 ' + (summary.mirroredTodos || 0) + ' 项。';
-    await window.LumaExtensions.refreshSettings(result.extensions || {});
+    const calendarCountNote = summary.syncedCalendars > 1 ? `（共读取 ${summary.syncedCalendars} 个日历）` : '';
+    const macEnv = typeof isMac !== 'undefined' && isMac;
+    const mirrorTail = macEnv ? '' : `，待办镜像 ${summary.mirroredTodos || 0} 项`;
+    const changedCount = (summary.downloaded || 0) + (summary.deleted || 0) + (summary.remoteDeleted || 0) + (summary.created || 0) + (summary.updated || 0);
+    if (manual || changedCount || summary.failed || summary.conflicts) {
+      $('#icloudNote').textContent =
+        '同步完成' + calendarCountNote + '：从 iCloud 下载 ' + (summary.downloaded || 0) + ' 项、本地移除 ' + (summary.deleted || 0)
+        + ' 项；远端删除 ' + (summary.remoteDeleted || 0) + ' 项；上传新增 ' + (summary.created || 0) + '、更新 ' + (summary.updated || 0)
+        + '；失败 ' + (summary.failed || 0) + ' 项；冲突 ' + (summary.conflicts || 0) + ' 项' + unreadableNote + '。当前日程 ' + (summary.syncedEvents || 0) + ' 项' + mirrorTail + '。';
+    }
+    await window.LumaExtensions?.refreshSettings?.(result.extensions || {});
   } catch (error) {
     $('#icloudNote').textContent = '同步失败：' + googleErrorMessage(error);
   } finally {
@@ -2813,13 +3079,37 @@ async function syncIcloud() {
     button.disabled = false;
     $('#resolveIcloudConflicts').disabled = false;
     refreshIcloudConflictButton();
+    if (icloudSyncPending) {
+      icloudSyncPending = false;
+      scheduleIcloudSync(1800);
+    }
   }
 }
 
 async function connectOrSyncIcloud() {
+  if (icloudNeedsUnlock) {
+    const button = $('#connectIcloud');
+    button.disabled = true;
+    try {
+      const status = await window.luma.icloudStatus(true);
+      renderIcloudStatus(status);
+      refreshIcloudConflictButton();
+      if (status.connected) {
+        await window.LumaExtensions.refreshSettings();
+        if ($('#icloudCalendarSelect').value) await syncIcloud({ manual: true });
+      } else if (status.needsUnlock) {
+        $('#icloudNote').textContent = '无法读取连接。请允许 Luma 访问登录钥匙串，再重试。';
+      }
+    } catch (error) {
+      $('#icloudNote').textContent = '读取连接失败：' + googleErrorMessage(error);
+    } finally {
+      button.disabled = false;
+    }
+    return;
+  }
   const status = await window.luma?.icloudStatus();
   if (status && status.connected) {
-    await syncIcloud();
+    await syncIcloud({ manual: true });
     return;
   }
   await connectIcloud();
@@ -2843,6 +3133,9 @@ async function disconnectIcloud() {
 }
 
 function bindEvents() {
+  if (isMac) {
+    LumaProjectListDrag.bind($('#projectGroups'), { reorderTask, moveTaskToProject, reorderProject, moveTaskToDate });
+  }
   document.addEventListener('pointerdown', (event) => {
     // Pin owns its own WorkerW detach/topmost transition. Running the generic
     // desktop activation first can reparent the native window during the same
@@ -2854,15 +3147,16 @@ function bindEvents() {
     if (!activeQuickProjectId || event.target.closest('.project-quick-add, .project-add-task')) return;
     dismissEmptyProjectQuickAdd();
   });
+  bindPanelSplitter();
   document.querySelectorAll('.resize-handle').forEach((handle) => {
     handle.addEventListener('pointerdown', (event) => {
       event.preventDefault();
       handle.setPointerCapture(event.pointerId);
-      window.luma?.resizeStart({ edge: handle.dataset.edge, x: event.screenX, y: event.screenY });
+      window.luma?.resizeStart(handle.dataset.edge);
     });
     handle.addEventListener('pointermove', (event) => {
       if (!handle.hasPointerCapture(event.pointerId)) return;
-      window.luma?.resizeMove({ x: event.screenX, y: event.screenY });
+      window.luma?.resizeMove();
     });
     handle.addEventListener('pointerup', (event) => {
       if (handle.hasPointerCapture(event.pointerId)) handle.releasePointerCapture(event.pointerId);
@@ -2874,7 +3168,9 @@ function bindEvents() {
   $('#quickInput').addEventListener('keydown', (event) => { if (event.key === 'Enter') addTask(); });
   $('#dateSummary').addEventListener('click', () => toggleExpanded());
   $('#pinWindowButton').addEventListener('click', toggleAlwaysOnTop);
-  $('#hideButton').addEventListener('click', () => window.luma?.hide());
+  ['#hideButton', '#macHideButton', '#calendarHideButton'].forEach((selector) => {
+    $(selector)?.addEventListener('click', () => window.luma?.hide());
+  });
   $('#prevMonth').addEventListener('click', () => changeCalendarMonth(-1));
   $('#nextMonth').addEventListener('click', () => changeCalendarMonth(1));
   $('#todayMonth').addEventListener('click', goToCurrentCalendarMonth);
@@ -2908,6 +3204,7 @@ function bindEvents() {
   document.addEventListener('pointerdown', (event) => {
     if (!calendarDetailDate) return;
     if (event.target.closest('#calendarDetail')) return;
+    if (event.target.closest('#calendarHideButton')) return;
     if (event.target.closest('.calendar-day')) return;
     if (event.target.closest('.month-controls')) return;
     if (event.target.closest('#dateSummary')) return;
@@ -2916,6 +3213,12 @@ function bindEvents() {
   }, { capture: true });
   $('#addCalendarItem').addEventListener('click', () => {
     if (calendarDetailDate) openCalendarTaskDialog(calendarDetailDate);
+  });
+  window.luma?.onLuckyDayCalendarDraft?.(async (draft) => {
+    if (calendarDetailDate && calendarDetailViewMode === 'editor'
+      && !window.confirm('当前事项仍在编辑。要放弃当前编辑并打开吉课日程吗？')) return;
+    if (!expanded) await toggleExpanded(true);
+    openCalendarTaskDialog(draft.dateKey, 'event', null, draft);
   });
 
   $('#calendarPanel').addEventListener('wheel', (event) => {
@@ -3032,10 +3335,11 @@ function bindEvents() {
   $('#settingsButton').addEventListener('click', async () => {
     $('#autoStartToggle').checked = await window.luma?.getAutoStart();
     $('#lightModeToggle').checked = Boolean(state.settings.lightMode);
+    applyLifeLogEnabled(state.settings.lifeLogEnabled);
     $('#opacitySlider').value = state.settings.panelOpacity;
     applyPanelOpacity(state.settings.panelOpacity);
     openSettingsDialog();
-    await Promise.all([refreshGoogleStatus(), refreshIcloudStatus(), refreshUpdateStatus(), refreshPrivateExtensionStatus()]);
+    await Promise.all([refreshGoogleStatus(), refreshIcloudStatus(), refreshUpdateStatus(), refreshPrivateExtensionStatus(), refreshReminderSettings().catch(console.warn)]);
   });
   $('#checkUpdatesButton').addEventListener('click', async () => {
     const button = $('#checkUpdatesButton');
@@ -3082,6 +3386,10 @@ function bindEvents() {
     state.settings.lightMode = applyColorMode(event.target.checked);
     await persist();
   });
+  $('#lifeLogEnabledToggle')?.addEventListener('change', async (event) => {
+    state.settings.lifeLogEnabled = applyLifeLogEnabled(event.target.checked);
+    await persist({ scheduleReminders: false, scheduleIcloud: false });
+  });
   $('#autoStartToggle').addEventListener('change', async (event) => {
     const actual = await window.luma?.setAutoStart(event.target.checked);
     event.target.checked = Boolean(actual);
@@ -3098,20 +3406,26 @@ function bindEvents() {
     selectDate:key=>openCalendarDetail(key),
     status:renderPrivateExtensionStatus,
     refresh:()=>{renderCalendar();window.LumaWeekView?.refresh?.();},
+    anchorRect:()=>calendarDetailAnchorRect({ ensurePositioned: true }),
     context:dateKey=>({firstTime:state.tasks.filter(task=>!task.completed && task.time && (isCalendarEvent(task)?eventCoversDate(task,dateKey):task.dueDate===dateKey)).sort((a,b)=>a.time.localeCompare(b.time))[0]?.time || ''})
   });
   $('#activatePrivateExtension').addEventListener('click',activatePrivateExtension);
   $('#installPrivateExtension').addEventListener('click',installPrivateExtension);
-  $('#connectGoogle').addEventListener('click', connectOrSyncGoogle);
-  $('#disconnectGoogle').addEventListener('click', showGoogleDisconnectDialog);
-  $('#googleDisconnectKeep').addEventListener('click', () => disconnectGoogle(false));
-  $('#googleDisconnectRemove').addEventListener('click', () => disconnectGoogle(true));
-  $('#cleanupGoogleCalendarResidue').addEventListener('click', cleanupGoogleCalendarResidue);
-  $('#resolveGoogleConflicts').addEventListener('click', showGoogleConflict);
+  if (googleSyncAvailable) {
+    $('#connectGoogle').addEventListener('click', connectOrSyncGoogle);
+    $('#disconnectGoogle').addEventListener('click', showGoogleDisconnectDialog);
+    $('#googleDisconnectKeep').addEventListener('click', () => disconnectGoogle(false));
+    $('#googleDisconnectRemove').addEventListener('click', () => disconnectGoogle(true));
+    $('#cleanupGoogleCalendarResidue').addEventListener('click', cleanupGoogleCalendarResidue);
+    $('#resolveGoogleConflicts').addEventListener('click', showGoogleConflict);
+  }
   $('#connectIcloud').addEventListener('click', connectOrSyncIcloud);
   $('#disconnectIcloud').addEventListener('click', disconnectIcloud);
   $('#resolveIcloudConflicts').addEventListener('click', showIcloudConflict);
-  $('#icloudCalendarSelect').addEventListener('change', refreshIcloudConflictButton);
+  $('#icloudCalendarSelect').addEventListener('change', (event) => {
+    if (!icloudRequestInFlight) $('#icloudNote').textContent = event.target.value ? '' : '请先选择同步日历。';
+    refreshIcloudConflictButton();
+  });
   window.addEventListener('keydown', (event) => {
     if (event.ctrlKey && event.altKey && event.shiftKey && event.key.toLowerCase() === 'l') {
       event.preventDefault();
@@ -3146,13 +3460,25 @@ async function init() {
   state = normalizeState(saved);
   collapsedProjects = new Set(state.settings.collapsedProjectIds);
   applyColorMode(state.settings.lightMode);
+  applyLifeLogEnabled(state.settings.lifeLogEnabled);
   applyPanelOpacity(state.settings.panelOpacity);
   bindEvents();
+  $('#googleSyncSettings').hidden = !googleSyncAvailable;
+  $('#syncProviders').textContent = googleSyncAvailable ? 'Google · Apple' : 'Apple';
+  bindReminderSettings();
   bindTimePickers();
   renderColorChoices();
   render();
-  await Promise.all([refreshGoogleStatus(), refreshIcloudStatus(), refreshPrivateExtensionStatus()]);
-  refreshGoogleConflictButton();
+  await Promise.all([refreshGoogleStatus(), refreshIcloudStatus(), refreshPrivateExtensionStatus(), refreshReminderSettings().catch(console.warn)]);
+  scheduleReminderSync(0);
+  scheduleIcloudSync(800);
+  window.addEventListener('focus', () => {
+    if (Date.now() - lastIcloudSyncAt >= 45_000) scheduleIcloudSync(600);
+  });
+  setInterval(() => {
+    if (document.visibilityState === 'visible' && Date.now() - lastIcloudSyncAt >= 180_000) scheduleIcloudSync(0);
+  }, 60_000);
+  if (googleSyncAvailable) refreshGoogleConflictButton();
   refreshIcloudConflictButton();
 }
 

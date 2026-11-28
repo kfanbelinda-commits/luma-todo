@@ -1,5 +1,4 @@
-/* Additive palettes only. Graphite and Paper keep theme-graphite.css as-is.
-   Warm/Dusk override visible surfaces after that file, without rewriting it.
+/* Palette overrides build on the shared light and dark styles.
 
    Dark pair follows Impeccable's split:
    Graphite = cool mineral chrome (current Luma dark).
@@ -93,6 +92,23 @@
   background: #1a1410;
   color: #e4c27a;
   border: 1px solid #b08948;
+}
+
+html[data-theme="light"][data-palette="paper"] {
+  --panel-edge-rgb: 36, 36, 36;
+  --panel-edge-alpha: calc(.16 * var(--panel-edge-presence) + .12 * var(--panel-opacity));
+  --panel-shadow-strength: .26;
+  --paper-frame-rgb: 241, 241, 239;
+}
+
+html[data-theme="light"][data-palette="paper"] .app-shell {
+  padding: 6px;
+  border-radius: calc(var(--panel-radius) + 4px);
+  background: rgba(var(--paper-frame-rgb), var(--panel-opacity));
+}
+
+html[data-theme="light"][data-palette="paper"] :is(.calendar-header, .topbar) {
+  background: rgba(var(--paper-frame-rgb), calc(var(--panel-opacity) * .72));
 }
 
 html[data-theme="light"][data-palette="warm"] {
@@ -299,7 +315,7 @@ html[data-palette="dusk"] .opacity-control output {
 
 .project-header {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 56px 24px;
+  grid-template-columns: minmax(0, 1fr) 24px 24px;
   align-items: center;
   column-gap: 4px;
   min-height: 28px;
@@ -323,65 +339,39 @@ html[data-palette="dusk"] .opacity-control output {
   margin: 0;
   padding: 0;
   border: 0;
-  line-height: 1;
-  font-size: 13px;
   justify-self: end;
   align-self: center;
 }
+.project-more {
+  display: grid;
+  place-items: center;
+  grid-column: 2;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.project-add-task:focus-visible {
+  outline: 2px solid var(--action-focus-ring);
+}
+.project-more:hover,
+.project-more:focus-visible {
+  color: var(--action-primary-strong);
+  background: var(--action-soft-hover);
+}
+.project-more:focus-visible { outline: 2px solid var(--action-focus-ring); }
 .project-title .project-progress,
 button.project-progress,
 span.project-progress {
-  appearance: none;
-  display: grid;
-  place-items: center end;
-  justify-self: end;
-  align-self: center;
-  grid-column: 2;
-  width: 56px;
-  height: 24px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: var(--muted, rgba(90, 96, 108, .62));
-  font-family: inherit;
-  font-size: 11px;
-  font-weight: 450;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.01em;
-  line-height: 1;
-  text-align: right;
-  opacity: .7;
-}
-html[data-theme="light"] .project-title .project-progress,
-html[data-theme="light"] button.project-progress,
-html[data-theme="light"] span.project-progress {
-  color: rgba(90, 98, 110, .58);
-  opacity: 1;
-}
-button.project-progress.is-toggle {
-  cursor: pointer;
-}
-button.project-progress.is-toggle:hover,
-button.project-progress.is-toggle:focus-visible {
-  color: var(--muted, rgba(90, 96, 108, .88));
-  background: transparent;
-  outline: none;
-  opacity: 1;
-}
-button.project-progress.is-toggle[aria-expanded="true"] {
-  color: var(--muted);
-  background: transparent;
-  opacity: 1;
-}
-.completed-toggle {
   display: none !important;
 }
-
 .task-item,
 .task-item:has(.task-date-label.is-overdue) {
-  grid-template-columns: 12px 16px minmax(0, 1fr) 56px 24px;
+  grid-template-columns: 12px 16px minmax(0, 1fr) minmax(0, auto) 24px;
 }
 .task-actions,
 .task-actions:has(.is-overdue) {
@@ -397,9 +387,16 @@ button.project-progress.is-toggle[aria-expanded="true"] {
   grid-column: 4;
   justify-self: end;
   gap: 3px;
-  width: 56px;
+  width: auto;
+  max-width: 108px;
   min-width: 0;
   height: 24px;
+  padding-left: 4px;
+  font-family: var(--ui-font);
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
 }
 .task-date-label .overdue-mark {
   flex: 0 0 auto;
@@ -447,7 +444,7 @@ html[data-palette="dusk"] .settings-modal .sync-card {
 .settings-modal .settings-list {
   border-bottom: 0;
 }
-.settings-modal .sync-card + .sync-card {
+.settings-modal .sync-card:not([hidden]) ~ .sync-card {
   border-top: 1px solid rgba(128, 128, 128, .16);
 }
 .settings-modal .sync-card-header,
@@ -510,4 +507,116 @@ html[data-theme="light"] .apple-sync-note {
 .settings-modal .icloud-credentials,
 .settings-modal .icloud-calendar-target {
   margin-left: 28px;
+}
+.settings-modal .reminders-sync-card .sync-copy > strong,
+.settings-modal .reminders-sync-card .sync-copy > small {
+  white-space: normal;
+}
+.settings-modal .reminders-sync-actions { margin: 8px 0 0 28px; }
+
+/* Category vs. Todo visual hierarchy: darkened category-tinted headers + regular-weight indented todos */
+.project-group .project-name {
+  color: color-mix(in srgb, var(--group-color) 72%, #eef2f8);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+html[data-theme="light"] .project-group .project-name,
+html[data-theme="light"][data-palette="warm"] .project-group .project-name {
+  color: color-mix(in srgb, var(--group-color) 66%, #181c24);
+}
+.project-group .task-list,
+.project-group .completed-list {
+  padding-left: 6px;
+}
+.task-item .task-title {
+  font-weight: 400;
+}
+.project-group > .completed-toggle {
+  display: flex;
+  margin: 2px 8px 2px auto;
+  align-self: flex-end;
+  justify-content: flex-end;
+}
+
+/* Keep narrow Todo header crisp with zero date-pill overflow or button collision */
+.todo-panel {
+  container-type: inline-size;
+  container-name: todo-panel;
+}
+.date-summary {
+  width: auto;
+  max-width: none;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  padding: 0 9px;
+}
+.date-summary #dateSummaryText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@container todo-panel (max-width: 372px) {
+  .topbar {
+    gap: 6px;
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+  .brand h1 {
+    font-size: 16.5px;
+  }
+  .date-summary {
+    padding: 0 8px;
+    gap: 4px;
+  }
+  .date-summary .date-summary-weekday {
+    display: none;
+  }
+}
+@container todo-panel (max-width: 318px) {
+  .brand-mark {
+    display: none;
+  }
+}
+
+/* Keep Settings select labels ("待办列表" / "同步日历") on one clean line */
+.settings-modal .icloud-calendar-target {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.settings-modal .icloud-calendar-target > span,
+.settings-modal .icloud-calendar-target > label {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+.settings-modal .icloud-calendar-target > select {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* Custom category color picker swatch */
+.color-choice-custom {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  background: conic-gradient(from 0deg, #d45079, #e58a2e, #d4a22a, #3f8f5c, #3474d6, #8255c8, #d45079);
+  cursor: pointer;
+}
+.color-choice-native {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.color-choice-custom-glyph {
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
 }

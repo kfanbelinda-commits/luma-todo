@@ -488,3 +488,105 @@ test('confirmed remote deletion of unchanged history requires an explicit choice
   assert.equal(result.summary.deleted, 1);
   assert.deepEqual(h.calls, [['get', value.icloudHref], ['get', value.icloudHref]]);
 });
+
+test('macOS allowTodoMirror=false skips uploading Todos while syncing Events', async () => {
+  const localTodo = {
+    id: 'mac-todo',
+    itemType: 'todo',
+    title: '电脑资料整理',
+    dueDate: '2026-11-28',
+    time: '',
+    completed: false,
+    projectId: 'inbox',
+    updatedAt: 100,
+  };
+  const localEvent = {
+    id: 'mac-event',
+    itemType: 'event',
+    title: '北京面试',
+    dueDate: '2026-11-17',
+    endDate: '2026-11-19',
+    time: '',
+    endTime: '',
+    eventColor: '#91a9c7',
+    projectId: 'inbox',
+    updatedAt: 100,
+  };
+  const state = { tasks: [localTodo, localEvent], projects: [], icloudDeletedItems: [] };
+  const puts = [];
+  const io = {
+    list: async () => [],
+    get: async () => null,
+    put: async (href, value) => { puts.push({ href, id: value.id, itemType: value.itemType }); return '"etag-1"'; },
+    remove: async () => {},
+    uid: (id) => id + '@luma',
+    safeId: (id) => id,
+    ensureProject: () => {},
+  };
+  const { summary } = await syncCalendar(state, calendar, io, { allowTodoMirror: false });
+  assert.equal(puts.length, 1);
+  assert.equal(puts[0].id, 'mac-event');
+  assert.equal(summary.mirroredTodos, 0);
+  assert.equal(summary.syncedEvents, 1);
+  assert.equal(state.tasks.find((item) => item.id === 'mac-todo').icloudHref, undefined);
+});
+
+test('companion calendar allowUnlinkedUpload=false imports flights with notes and skips cancelled or unlinked uploads', async () => {
+  const flightCalendar = { url: 'https://qa.invalid/flights/', name: '飞行计划' };
+  const unlinkedLocalEvent = {
+    id: 'local-only',
+    itemType: 'event',
+    title: '本地新建日程',
+    dueDate: '2026-12-01',
+    endDate: '2026-12-01',
+    time: '09:00',
+    endTime: '10:00',
+    eventColor: '#91a9c7',
+    projectId: 'inbox',
+    updatedAt: 100,
+  };
+  const remoteFlight = {
+    uid: 'eu2861@icloud',
+    href: flightCalendar.url + 'eu2861.ics',
+    etag: '"f1"',
+    title: '乘坐 EU2861',
+    dueDate: '2026-12-04',
+    time: '21:00',
+    endDate: '2026-12-05',
+    endTime: '00:30',
+    notes: '地点：天府机场 T2',
+    cancelled: false,
+    lumaTaskId: '',
+    lumaItemType: '',
+    lumaCompleted: false,
+    eventColor: '#91a9c7',
+    rawIcs: 'BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:eu2861@icloud\r\nDTSTART:20261204T130000Z\r\nDTEND:20261204T163000Z\r\nSUMMARY:乘坐 EU2861\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n',
+  };
+  const cancelledFlight = {
+    ...remoteFlight,
+    uid: 'cancelled@icloud',
+    href: flightCalendar.url + 'cancelled.ics',
+    title: '已取消航班',
+    cancelled: true,
+  };
+  const state = { tasks: [unlinkedLocalEvent], projects: [], icloudDeletedItems: [] };
+  const puts = [];
+  const io = {
+    list: async () => [remoteFlight, cancelledFlight],
+    get: async () => null,
+    put: async (href) => { puts.push(href); return '"e"'; },
+    remove: async () => {},
+    uid: (id) => id + '@luma',
+    safeId: (id) => id.replace(/[^a-z0-9]/gi, '-'),
+    ensureProject: () => {},
+  };
+  const { summary } = await syncCalendar(state, flightCalendar, io, { allowUnlinkedUpload: false, allowTodoMirror: false });
+  assert.equal(puts.length, 0, 'companion calendar must not upload unlinked local events');
+  assert.equal(summary.downloaded, 1);
+  const imported = state.tasks.find((item) => item.icloudUid === 'eu2861@icloud');
+  assert.ok(imported);
+  assert.equal(imported.icloudCalendarName, '飞行计划');
+  assert.equal(imported.endDate, '2026-12-05');
+  assert.equal(imported.notes, '地点：天府机场 T2');
+  assert.equal(state.tasks.some((item) => item.icloudUid === 'cancelled@icloud'), false);
+});

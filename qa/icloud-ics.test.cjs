@@ -46,6 +46,18 @@ test('timed Todo keeps Todo metadata and round-trips its local schedule', () => 
   assert.equal(parsed.endTime, '10:00');
 });
 
+test('a late-night Todo mirror ends the next day and retains its start date', () => {
+  const task = baseTask({ dueDate: '2026-09-08', time: '23:45' });
+  const ics = taskToIcloudIcs(task, 'qa-overnight-todo@luma');
+  const parsed = parseIcloudEvent(ics, '/qa/overnight-todo.ics', '"todo-etag"', calendar);
+
+  assert.equal(parsed.lumaItemType, 'todo');
+  assert.equal(parsed.dueDate, task.dueDate);
+  assert.equal(parsed.time, task.time);
+  assert.equal(parsed.endDate, '2026-09-09');
+  assert.equal(parsed.endTime, '00:15');
+});
+
 test('completed Todo exports completed metadata and summary prefix', () => {
   const task = baseTask({ id: 'qa-completed', title: 'Done', completed: true, time: '11:00' });
   const ics = taskToIcloudIcs(task, 'qa-completed@luma');
@@ -289,4 +301,90 @@ test('complex Apple schedules refuse date/time rewrites instead of flattening th
     () => taskToIcloudIcs(task, parsed.uid),
     (error) => error.code === 'ICLOUD_COMPLEX_SCHEDULE_EDIT'
   );
+});
+
+test('flight event with VTIMEZONE, VALARM, TZID and overnight DURATION parses true event dates and notes', () => {
+  const flightIcs = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Apple Inc.//macOS 15.0//EN',
+    'BEGIN:VTIMEZONE',
+    'TZID:Asia/Shanghai',
+    'BEGIN:STANDARD',
+    'DTSTART:19890917T020000',
+    'TZOFFSETFROM:+0900',
+    'TZOFFSETTO:+0800',
+    'END:STANDARD',
+    'END:VTIMEZONE',
+    'BEGIN:VEVENT',
+    'BEGIN:VALARM',
+    'UID:alarm-nested-uid',
+    'ACTION:DISPLAY',
+    'DESCRIPTION:Flight reminder',
+    'SUMMARY:Alarm notification',
+    'TRIGGER:-PT2H',
+    'END:VALARM',
+    'UID:flight-eu2861@icloud',
+    'DTSTAMP:20261128T060000Z',
+    'DTSTART;TZID=Asia/Shanghai:20261204T210000',
+    'DURATION:PT3H35M',
+    'SUMMARY:乘坐 EU2861 成都飞往目的地',
+    'LOCATION:天府国际机场 T2',
+    'DESCRIPTION:座位 12A\\n值机柜台 C',
+    'END:VEVENT',
+    'END:VCALENDAR',
+    '',
+  ].join('\r\n');
+
+  const parsed = parseIcloudEvent(flightIcs, '/flight/eu2861.ics', '"flight-1"', { name: '飞行计划', url: 'https://qa.invalid/flights/' });
+  assert.ok(parsed);
+  assert.equal(parsed.uid, 'flight-eu2861@icloud');
+  assert.equal(parsed.title, '乘坐 EU2861 成都飞往目的地');
+  assert.equal(parsed.dueDate, '2026-12-04');
+  assert.equal(parsed.time, '21:00');
+  assert.equal(parsed.endDate, '2026-12-05');
+  assert.equal(parsed.endTime, '00:35');
+  assert.match(parsed.notes, /天府国际机场 T2/);
+  assert.match(parsed.notes, /座位 12A/);
+});
+
+test('single-occurrence Apple TZID event can be rescheduled in Luma without throwing', () => {
+  const ics = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'BEGIN:VTIMEZONE',
+    'TZID:Asia/Singapore',
+    'BEGIN:STANDARD',
+    'DTSTART:19700101T000000',
+    'TZOFFSETFROM:+0800',
+    'TZOFFSETTO:+0800',
+    'END:STANDARD',
+    'END:VTIMEZONE',
+    'BEGIN:VEVENT',
+    'UID:single-tzid-event',
+    'SUMMARY:面试',
+    'DTSTART;TZID=Asia/Singapore:20261103T140000',
+    'DTEND;TZID=Asia/Singapore:20261103T150000',
+    'END:VEVENT',
+    'END:VCALENDAR',
+    '',
+  ].join('\r\n');
+
+  const parsed = parseIcloudEvent(ics, '/qa/interview.ics', '"1"', calendar);
+  assert.equal(parsed.dueDate, '2026-11-03');
+  assert.equal(parsed.time, '14:00');
+  assert.equal(parsed.endTime, '15:00');
+
+  const moved = baseTask({
+    id: 'icloud-single-tzid-event',
+    itemType: 'event',
+    title: parsed.title,
+    dueDate: '2026-11-04',
+    endDate: '2026-11-04',
+    time: '15:00',
+    endTime: '16:00',
+    icloudRawIcs: parsed.rawIcs,
+  });
+  const updated = taskToIcloudIcs(moved, parsed.uid);
+  assert.match(updated, /DTSTART:20261104T\d{6}Z/);
 });

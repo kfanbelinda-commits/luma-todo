@@ -113,7 +113,10 @@ function finish(task, value, remote, calendar) {
 
 // The transport is injected so full sync sequences can be tested without Apple
 // credentials, Electron, or production data. Retries are bounded per resource.
-async function syncCalendar(state, calendar, io) {
+async function syncCalendar(state, calendar, io, options = {}) {
+  const allowUnlinkedUpload = options.allowUnlinkedUpload !== false;
+  const allowTodoMirror = options.allowTodoMirror !== false;
+  const allowedTypes = allowTodoMirror ? ['todo', 'event'] : ['event'];
   state.tasks ??= [];
   state.projects ??= [];
   state.icloudDeletedItems = Array.isArray(state.icloudDeletedItems) ? state.icloudDeletedItems : [];
@@ -132,7 +135,7 @@ async function syncCalendar(state, calendar, io) {
     summary.failed += 1;
   };
   const consume = (remote) => { if (remote) consumed.add(remote.href); };
-  const eligible = (task) => task && ['todo', 'event'].includes(task.itemType)
+  const eligible = (task) => task && allowedTypes.includes(task.itemType)
     && !task.googleCalendarExternal && task.syncTarget !== 'external-calendar'
     && (!task.icloudCalendarUrl || task.icloudCalendarUrl === calendar.url);
   // A valid REPORT can still omit a resource. Only a direct GET may establish
@@ -238,7 +241,7 @@ async function syncCalendar(state, calendar, io) {
       retained.push(task);
       continue;
     }
-    if (!linked && !remote && !task.dueDate) { retained.push(task); continue; }
+    if (!linked && !remote && (!task.dueDate || !allowUnlinkedUpload)) { retained.push(task); continue; }
     task.icloudCalendarUrl = calendar.url;
     task.icloudCalendarName = calendar.name;
     const local = snapshot(task);
@@ -322,13 +325,14 @@ async function syncCalendar(state, calendar, io) {
   state.tasks = retained;
 
   for (const remote of remotes) {
-    if (remote?.unreadable || consumed.has(remote.href) || remote.lumaItemType === 'todo') continue;
+    if (remote?.unreadable || remote?.cancelled || consumed.has(remote.href) || remote.lumaItemType === 'todo') continue;
     if (remote.lumaTaskId && state.tasks.some((task) => task.id === remote.lumaTaskId)) continue;
     const id = 'icloud-' + io.safeId(remote.uid);
     if (state.tasks.some((task) => task.id === id)) continue;
     io.ensureProject(state);
     const task = { id, itemType: 'event', projectId: 'apple-calendar', syncTarget: 'calendar', completed: false,
-      createdAt: Date.now(), updatedAt: Date.now(), order: Date.now(), reminder: null, icloudExternal: true };
+      createdAt: Date.now(), updatedAt: Date.now(), order: Date.now(), reminder: null, icloudExternal: true,
+      ...(remote.notes ? { notes: String(remote.notes) } : {}) };
     finish(task, snapshot(remote, 'event', true), remote, calendar);
     state.tasks.push(task);
     summary.downloaded += 1;

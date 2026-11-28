@@ -24,6 +24,7 @@
     root.replaceChildren(style,template.content);
   }
   function close() {active=null;panelRequest++;if(dialog.open)dialog.close();panel.replaceChildren();}
+  function closeWindow(id='') {close();window.luma?.privateExtensionCloseWindow?.(id);}
   dialog.addEventListener('close',()=>{active=null;panelRequest++;});
   document.querySelector('#closePrivateExtension').addEventListener('click',close);
   async function renderPanel(args) {
@@ -41,6 +42,19 @@
     } catch(error) {if(request === panelRequest){panel.textContent=error?.message || '无法打开扩展';}}
   }
   async function open(id,dateKey) {
+    if (ready().find(plugin => plugin.id === id)?.contributions.panel?.window) {
+      try {
+        const anchorRect = hooks.anchorRect?.();
+        await window.luma.privateExtensionOpenWindow(id, {
+          dateKey,
+          ...hooks.context?.(dateKey),
+          ...(anchorRect ? { anchorRect } : {}),
+        });
+        return;
+      } catch (error) {
+        report(error);
+      }
+    }
     active={id,args:{dateKey}};
     panel.textContent='正在读取…';
     document.querySelector('#closePrivateExtension').hidden=false;
@@ -141,5 +155,22 @@
       return '<span class="'+className+'" style="'+style+'" title="'+escape(mark.label)+'" aria-label="'+escape(mark.label)+'">'+escape(short?mark.short:mark.label)+'</span>';
     }).join('');
   }
-  window.LumaExtensions={configure:value=>{hooks=value;},setStatus,refreshSettings,ensureRange,badges,getAll,open,close};
+  function syncWindowAnchor(options = {}) {
+    const dateKey = hooks.date?.() || '';
+    if (!dateKey) {
+      window.luma?.privateExtensionCloseWindow?.('');
+      return;
+    }
+    const anchorRect = hooks.anchorRect?.();
+    const context = hooks.context?.(dateKey) || {};
+    if (anchorRect) {
+      window.luma?.privateExtensionSyncWindow?.({
+        anchorRect,
+        dateKey,
+        syncDate: Boolean(options?.syncDate),
+        ...context,
+      });
+    }
+  }
+  window.LumaExtensions={configure:value=>{hooks=value;},setStatus,refreshSettings,ensureRange,badges,getAll,open,close,closeWindow,syncWindowAnchor};
 })();

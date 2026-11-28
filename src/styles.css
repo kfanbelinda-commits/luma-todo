@@ -12,7 +12,8 @@
   --orange: #f0a85a;
   --red: #ef7180;
   --panel-radius: 28px;
-  font-family: Inter, "SF Pro Display", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  --ui-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", system-ui, sans-serif;
+  font-family: var(--ui-font);
 }
 
 * { box-sizing: border-box; }
@@ -26,7 +27,7 @@ html, body {
   color: var(--ink);
 }
 
-button, input { font: inherit; }
+button, input, select, textarea { font: inherit; }
 button { color: inherit; }
 
 .app-shell {
@@ -56,7 +57,7 @@ button { color: inherit; }
    window is changing size. This prevents calendar cells from bleeding through. */
 .app-shell.calendar-transition,
 .app-shell.expanded.calendar-transition {
-  grid-template-columns: minmax(0, 1fr) var(--todo-column-width, 390px);
+  grid-template-columns: minmax(0, 1fr) var(--transition-todo-width, 390px);
 }
 
 .app-shell.calendar-transition .calendar-panel {
