@@ -7,6 +7,9 @@ const { execFile, spawn } = require('node:child_process');
 const { Readable } = require('node:stream');
 const { pipeline } = require('node:stream/promises');
 
+const GITHUB_WEB_ORIGIN = 'https://github.com';
+const GITHUB_API_ORIGIN = 'https://api.github.com';
+
 function normalizeVersion(raw) {
   return String(raw || '').trim().replace(/^[vV]+/, '');
 }
@@ -108,8 +111,45 @@ function createMacGithubUpdater({
   let downloaded = null;
 
   async function fetchLatestRelease() {
-    const url = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/releases/latest`;
-    const response = await fetchImpl(url, {
+    const repoPath = `${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
+    // Primary: use github.com latest release redirect to avoid api.github.com 403 rate limits on shared IPs.
+    const webUrl = `${GITHUB_WEB_ORIGIN}/${repoPath}/releases/latest`;
+    try {
+      const webRes = await fetchImpl(webUrl, {
+        method: 'GET',
+        redirect: 'follow',
+        headers: {
+          Accept: 'text/html',
+          'User-Agent': `Luma-Todo/${currentVersion}`,
+        },
+      });
+      if (webRes.status === 404) return { notFound: true };
+      const finalUrl = String(webRes.url || '');
+      const tagMatch = /\/releases\/tag\/([^/?#]+)/i.exec(finalUrl);
+      if (webRes.ok && tagMatch) {
+        const tag = decodeURIComponent(tagMatch[1]);
+        const ver = normalizeVersion(tag);
+        const assetName = `Luma-Todo-${ver}-mac-${arch}.zip`;
+        return {
+          tag_name: tag,
+          assets: [
+            {
+              name: assetName,
+              size: 0,
+              browser_download_url: `${GITHUB_WEB_ORIGIN}/${repoPath}/releases/download/${encodeURIComponent(tag)}/${encodeURIComponent(assetName)}`,
+            },
+          ],
+        };
+      }
+      if (webRes.ok && /\/releases\/?$/i.test(finalUrl)) {
+        return { notFound: true };
+      }
+    } catch {
+      // Fall back to REST API below.
+    }
+
+    const apiUrl = `${GITHUB_API_ORIGIN}/repos/${repoPath}/releases/latest`;
+    const response = await fetchImpl(apiUrl, {
       headers: {
         Accept: 'application/vnd.github+json',
         'User-Agent': `Luma-Todo/${currentVersion}`,
