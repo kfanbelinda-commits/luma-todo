@@ -2,66 +2,58 @@
 
 ![Luma Todo](./assets/cover.jpg)
 
-一个轻量的桌面待办与月历工具，支持 Windows 和 macOS。
+一个轻量的桌面待办、月历与生活记录工具，同时提供 **macOS（Apple 芯片）** 与 **Windows** 两个版本。
 
 ![界面预览](./assets/Lumatodo.png)
 
+## 下载与安装
 
-## Windows 下载
+**[前往 GitHub Releases 下载最新版](https://github.com/kfanbelinda-commits/luma-todo/releases/latest)**
 
-**[下载最新版 Luma Todo](https://github.com/kfanbelinda-commits/luma-todo/releases/latest)**
+### macOS 版（Apple 芯片 / arm64）
+- 下载最新 `Luma-Todo-*-mac-arm64.zip`，解压后将 `Luma Todo.app` 拖入「应用程序」文件夹。
+- 因当前为个人测试版暂未做苹果公证，首次打开若提示「已损坏」或「无法验证开发者」，在终端运行以下命令后即可正常启动：
+  ```bash
+  xattr -cr "/Applications/Luma Todo.app"
+  ```
+- 顶部菜单栏左键点击 Luma 图标可直接弹出窗口，右键可隐藏或退出。
 
-下载最新 Windows 安装包 `Luma-Todo-Setup-*.exe`，也可以下载同名 ZIP 并解压后运行安装程序。
+### Windows 版（x64）
+- 下载最新 `Luma-Todo-Setup-*.exe` 运行安装（或解压同名 ZIP 后运行）。
+- Windows 首次安装可能出现 SmartScreen 提示，因为当前安装包暂未使用代码签名证书。
 
+如需从源码自行构建，请参阅 [开发说明](./DEVELOPMENT.md)。
 
+## 核心功能
 
-> Windows 首次安装可能出现 SmartScreen 提示，因为当前安装包暂未使用代码签名证书。
+- **桌面待办与向左展开月历**：收起态专注待办，点击顶部日期向左展开月历/周视图，待办主视图右边缘与宽度保持固定，并自动记住上次展开的尺寸
+- **24 色全色系分类 + 自定义取色器**：支持按色相区分的 24 个独立分类色与系统自定义取色盘，分类标题自动染色并与待办拉开视觉层级
+- **完整农历与节假日**：月历显示农历、中国法定节假日/调休标记，支持跨天日程拖拽与边沿拉伸调整
+- **LifeLog 生活记录（可随时开关）**：支持心情、天气、随笔与最多 9 张照片纯本地保存，可在设置中随时隐藏或开启
+- **双平台同步体系**：
+  - **macOS**：待办通过原生 EventKit 双向同步 **Apple 提醒事项**；日程通过 CalDAV 与 **iCloud 多日历**（主日历双向读写 + 自动聚合航班、携程、个人等伴随日历）同步，且不向日历写入待办镜像
+  - **Windows**：支持 **Google Tasks / Google Calendar** 双向同步，以及 **iCloud 日历** 日程与待办镜像同步
+- **自动检查更新**：Windows 与 macOS 均支持检测 GitHub Releases 新版本并一键重启安装
+- **外观与窗口控制**：4 套深浅主题（Paper / Warm / Graphite / Dusk）、0%–100% 透明度、置顶、开机自启，以及本地每日自动备份与 JSON 导出
 
-在 Mac 上可以使用 `npm run dist:mac` 构建安装包，详见 [开发说明](./DEVELOPMENT.md)。
+## 同步说明
 
-## 功能
+### macOS：Apple 提醒事项 + iCloud 多日历（双轨分离）
+- **我的待办 ↔ Apple 提醒事项**：在「设置 → Apple 提醒事项」中授权并选定专用 iCloud 列表（建议新建 `Luma Todo`），新建、修改日期时间、勾选完成与删除都会自动与 iPhone 双向同步（重复提醒会自动跳过）。
+- **日历日程 ↔ iCloud 日历**：在「设置 → iCloud 日历」填入 Apple ID 邮箱和 **App 专用密码**，选定主日历：
+  - Luma 中新建的日程默认写入该主日历并与 iPhone 双向同步；
+  - 同一 iCloud 账号下的其他日程日历（如 `飞行计划`、`携程`、`个人` 等）会自动一并拉取，支持复杂时区（`TZID`）与跨夜时长（`DURATION`），编辑后按原日历回写；
+  - 待办**不会**往日历写入镜像条目，保持日历整洁；重启 Luma 后点一次「读取连接」解锁钥匙串，当次运行内即自动后台同步。
 
-- 桌面待办、月历与 Life Log
-- 顶部显示公历日期与星期，月历中显示完整农历日期
-- 点击月历日期可查看当天日程，以及当天和之前仍未完成的待办；右侧待办列表保持不变
-- 日期详情以轻量浮层显示，支持点击空白区域、再次点击日期、Esc 或 × 关闭
-- 分类管理与任务拖拽
-- 中文日期、时间识别
-- 今日任务与逾期顺延
-- Windows 支持 Google Tasks 双向同步与 Google Calendar 日程同步
-- Apple / iCloud Calendar 双向日程同步
-- 有日期的 Todo 可镜像到 Apple Calendar
-- 深色 / 浅色模式
-- 0%–100% 窗口背景透明度、Pin 窗口置顶、登录时启动，Windows 支持桌面层常驻
-- 本地保存、每日备份、手动导出
-- Windows 自动检查并安装新版本，macOS 使用新版安装包更新
-
-## Windows 的 Google 同步
-
-连接 Google 账号后：
-
-- 普通任务、日期任务 → Google Tasks
-- 日程任务 → Google Calendar
-- Google Calendar 原有日程 → Luma 中只读显示
-- 分类信息可随 Google 同步到其他设备
-
-iPhone 可以使用 **Google Tasks** 查看全部待办，也可以使用 **Google Calendar** 查看有日期的任务和日程。
-
-## Apple 日历同步
-
-在 macOS 14 或更新版本上，可在「账户与同步 → Apple 提醒事项」中授权并选择一个专用 iCloud 列表。Luma 与这个列表双向同步待办的标题、日期、时间和完成状态。首次启用会同步尚未关联 Google 的 Luma 待办。无日期的待办也会同步，Apple 提醒事项中的重复事项会跳过。
-
-Mac 与 iPhone 需要使用同一 Apple 账户并启用 iCloud 提醒事项。在 iPhone 日历打开「已排程的提醒事项」即可查看和完成有日期的待办。启用原生同步时，关联的旧待办镜像会保留，便于在确认迁移结果后整理。
-
-日程与所选 iCloud 日历双向同步。使用传统镜像的待办以标题前的 `□` 或 `✓` 表示状态，已关联的镜像可以同步标题、日期、时间与该完成标记。
-
-换机时请保留原 Luma 本地数据。有日期的待办镜像用于日历显示和已关联事项同步，完整的待办、分类和日记应随 Luma 数据迁移。
+### Windows：Google 与 iCloud 同步
+- **Google 同步**：普通与日期任务同步至 Google Tasks，日程同步至 Google Calendar，Google 原有外部日历以只读方式展示，分类元数据随云端同步。
+- **iCloud 日历同步**：支持选定 iCloud 日历双向同步日程，并可选将有日期的待办镜像至 Apple 日历（以 `□` / `✓` 标记状态）。
 
 ## 数据与隐私
 
-Luma Todo 的任务和备份保存在本机。
+Luma Todo 的任务、LifeLog 与每日备份均保存在本机。
 
-Google 登录令牌与 Apple/iCloud 登录凭据均使用本地安全存储保存。项目不收集遥测数据，个人任务、日历数据和登录信息不会上传到 GitHub。
+Google 登录令牌与 Apple/iCloud 凭据均通过系统安全存储加密保存。项目不收集任何遥测数据，个人任务、日历与生活记录不会上传到 GitHub。
 
 ## 使用说明
 
