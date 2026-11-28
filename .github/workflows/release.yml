@@ -1,6 +1,7 @@
-name: Release Windows
+name: Release Luma Todo
 
 on:
+  workflow_dispatch:
   push:
     tags:
       - "v*"
@@ -16,8 +17,62 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  build-macos:
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v') || contains(github.event.head_commit.message, '[release]')
+    runs-on: macos-15
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Align lockfile version
+        run: node scripts/align-lock-version.cjs
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check source
+        run: npm run check
+
+      - name: Build macOS arm64 ZIP
+        run: npm run dist:mac
+
+      - name: Stage macOS release assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(node -p "require('./package.json').version")
+          zip_path="dist/Luma-Todo-${version}-mac-arm64.zip"
+          if [ ! -f "$zip_path" ]; then
+            echo "macOS release ZIP not found: $zip_path" >&2
+            ls -la dist || true
+            exit 1
+          fi
+          mkdir -p release-macos
+          cp "$zip_path" release-macos/
+          for extra in "dist/Luma-Todo-${version}-mac-arm64.zip.blockmap" "dist/latest-mac.yml"; do
+            if [ -f "$extra" ]; then
+              cp "$extra" release-macos/
+            fi
+          done
+          ls -lh release-macos/
+
+      - name: Upload macOS release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-macos
+          path: release-macos/*
+          if-no-files-found: error
+
   build-windows:
-    if: startsWith(github.ref, 'refs/tags/v') || contains(github.event.head_commit.message, '[release]')
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v') || contains(github.event.head_commit.message, '[release]')
     runs-on: windows-latest
     steps:
       - name: Check out source
@@ -54,7 +109,7 @@ jobs:
       - name: Build Windows installer
         run: npm run dist
 
-      - name: Create installer ZIP
+      - name: Stage Windows release assets
         shell: pwsh
         run: |
           $version = node -p "require('./package.json').version"
@@ -65,39 +120,75 @@ jobs:
           }
           Compress-Archive -Path $installer -DestinationPath $zip -Force
 
+          $stageDir = Join-Path $env:GITHUB_WORKSPACE "release-windows"
+          New-Item -ItemType Directory -Path $stageDir -Force | Out-Null
+          $releaseFiles = Get-ChildItem dist -File | Where-Object {
+            $_.Name -match '\.(exe|blockmap|zip)$' -or $_.Name -eq 'latest.yml'
+          }
+          if (-not $releaseFiles) {
+            throw "No Windows release files were produced"
+          }
+          foreach ($file in $releaseFiles) {
+            Copy-Item -Path $file.FullName -Destination $stageDir -Force
+          }
+
+      - name: Upload Windows release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-windows
+          path: release-windows/*
+          if-no-files-found: error
+
+  publish-release:
+    needs: [build-macos, build-windows]
+    if: always() && !cancelled() && (needs.build-macos.result == 'success' || needs.build-windows.result == 'success')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Download built release assets
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
       - name: Publish or refresh GitHub Release
-        shell: pwsh
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $releaseFiles = Get-ChildItem dist -File | Where-Object {
-            $_.Name -match '\.(exe|blockmap|zip)$' -or $_.Name -eq 'latest.yml'
-          } | Select-Object -ExpandProperty FullName
-          if (-not $releaseFiles) { throw "No release files were produced" }
+          set -euo pipefail
+          shopt -s nullglob
+          files=(release-assets/*)
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "No release files were produced" >&2
+            exit 1
+          fi
+          ls -lh "${files[@]}"
 
-          if ($env:GITHUB_REF_TYPE -eq 'tag') {
-            $tag = $env:GITHUB_REF_NAME
-          } else {
-            $version = node -p "require('./package.json').version"
-            $tag = "v$version"
-          }
+          if [ "${GITHUB_REF_TYPE:-}" = "tag" ]; then
+            tag="${GITHUB_REF_NAME}"
+          else
+            version=$(node -p "require('./package.json').version")
+            tag="v${version}"
+          fi
 
-          $releaseOptions = @()
-          if ($tag -match '-') {
-            $releaseOptions = @('--prerelease', '--latest=false')
-          }
+          release_opts=()
+          if [[ "$tag" == *-* ]]; then
+            release_opts=(--prerelease --latest=false)
+          fi
 
-          gh release view $tag *> $null
-          $releaseExists = $LASTEXITCODE -eq 0
-
-          if ($releaseExists) {
-            if ($env:GITHUB_REF_TYPE -ne 'tag') {
-              gh api --method PATCH "/repos/$env:GITHUB_REPOSITORY/git/refs/tags/$tag" -f sha="$env:GITHUB_SHA" -F force=true
-            }
-            gh release upload $tag $releaseFiles --clobber
-            gh release edit $tag --title "Luma Todo $tag" @releaseOptions
-          } elseif ($env:GITHUB_REF_TYPE -eq 'tag') {
-            gh release create $tag $releaseFiles --verify-tag --generate-notes --title "Luma Todo $tag" @releaseOptions
-          } else {
-            gh release create $tag $releaseFiles --target $env:GITHUB_SHA --generate-notes --title "Luma Todo $tag" @releaseOptions
-          }
+          if gh release view "$tag" >/dev/null 2>&1; then
+            if [ "${GITHUB_REF_TYPE:-}" != "tag" ]; then
+              gh api --method PATCH "/repos/${GITHUB_REPOSITORY}/git/refs/tags/${tag}" -f sha="${GITHUB_SHA}" -F force=true
+            fi
+            gh release upload "$tag" "${files[@]}" --clobber
+            gh release edit "$tag" --title "Luma Todo ${tag}" "${release_opts[@]}"
+          elif [ "${GITHUB_REF_TYPE:-}" = "tag" ]; then
+            gh release create "$tag" "${files[@]}" --verify-tag --generate-notes --title "Luma Todo ${tag}" "${release_opts[@]}"
+          else
+            gh release create "$tag" "${files[@]}" --target "${GITHUB_SHA}" --generate-notes --title "Luma Todo ${tag}" "${release_opts[@]}"
+          fi
