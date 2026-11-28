@@ -371,7 +371,13 @@
     const title = document.querySelector("#monthTitle");
     if (title) title.textContent = year + " 年 " + (month + 1) + " 月";
     const lunar = document.querySelector("#monthLunar");
-    if (lunar) lunar.textContent = "LifeLog";
+    if (lunar) {
+      const summaryParts = [];
+      if (daysWith > 0) summaryParts.push("已记录 " + daysWith + " 天");
+      if (photoCount > 0) summaryParts.push(photoCount + " 张照片");
+      if (topMood) summaryParts.push("常见心情 · " + topMood.label);
+      lunar.textContent = summaryParts.length ? summaryParts.join(" · ") : "点击任意日期，留下一句今天";
+    }
     const eyebrow = defaultEyebrow();
     if (eyebrow) eyebrow.textContent = "日子与片刻";
 
@@ -400,18 +406,9 @@
       );
     }
 
-    let statsHtml = ""
-      + '<span class="lifelog-pill"><span class="lifelog-pill-ico" aria-hidden="true">📝</span><span class="lifelog-pill-text">' + daysWith + " Days</span></span>"
-      + '<span class="lifelog-pill"><span class="lifelog-pill-ico" aria-hidden="true">📷</span><span class="lifelog-pill-text">' + photoCount + " Photos</span></span>"
-      + (topMood ? '<span class="lifelog-pill"><span class="lifelog-pill-ico" aria-hidden="true">' + iconImg(topMood, 14) + '</span><span class="lifelog-pill-text">Most ' + escapeHtml(topMood.label) + "</span></span>" : "");
-
     board.innerHTML = ""
-      + '<div class="lifelog-pills" aria-label="本月 Lifelog 统计">'
-      + statsHtml
-      + "</div>"
       + '<div class="lifelog-weekdays">' + WEEKDAYS.map((label) => "<span>" + label + "</span>").join("") + "</div>"
-      + '<div class="lifelog-grid">' + cells.join("") + "</div>"
-      + (daysWith === 0 ? '<p class="lifelog-empty-hint">点一个日期，留下一句今天</p>' : "");
+      + '<div class="lifelog-grid">' + cells.join("") + "</div>";
 
     const titleMonth = month + 1;
     const mismatched = [...board.querySelectorAll(".lifelog-cell[data-date]")].filter((cell) => {
@@ -670,6 +667,10 @@
   }
 
   async function renderDetail(dateKey) {
+    if (document.documentElement.dataset.lifelog === "off") {
+      document.querySelector("#lifeLogDetail")?.remove();
+      return;
+    }
     const section = ensureDetailMount();
     if (!section || !dateKey) return;
     const previousDate = currentDetailDate;
@@ -863,6 +864,7 @@
 
   async function setView(next) {
     if (next !== "lifelog") return;
+    if (typeof closeCalendarDetail === "function") closeCalendarDetail();
     view = "lifelog";
     syncChrome();
     cursor = (typeof calendarCursor !== "undefined" && calendarCursor instanceof Date)
@@ -969,6 +971,23 @@
     window.addEventListener("beforeunload", () => { flushAllNotes(); });
   }
 
+  function setEnabled(enabled) {
+    const active = enabled !== false;
+    document.documentElement.dataset.lifelog = active ? "on" : "off";
+    if (!active) {
+      if (view === "lifelog") {
+        view = "month";
+        syncChrome();
+        if (typeof renderCalendar === "function") renderCalendar();
+      }
+      document.querySelector("#lifeLogDetail")?.remove();
+      return;
+    }
+    ensureSwitcher();
+    syncChrome();
+    if (typeof calendarDetailDate === "string" && calendarDetailDate) void renderDetail(calendarDetailDate);
+  }
+
   function boot() {
     ensureSwitcher();
     ensureBoard();
@@ -980,13 +999,16 @@
     ensureNav();
     loadStore().then(() => {
       syncChrome();
-      if (typeof calendarDetailDate === "string" && calendarDetailDate) return renderDetail(calendarDetailDate);
+      if (document.documentElement.dataset.lifelog !== "off" && typeof calendarDetailDate === "string" && calendarDetailDate) {
+        return renderDetail(calendarDetailDate);
+      }
     });
   }
 
   window.LumaLifelog = {
     boot,
     setView,
+    setEnabled,
     reload: loadStore,
     renderBoard,
     renderDetail,

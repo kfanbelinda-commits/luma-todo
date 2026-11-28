@@ -1,8 +1,8 @@
 const COLORS = [
-  '#d94f70', '#f06a3f', '#e2c94c', '#4fa56f', '#7289f5', '#8b6ef5',
-  '#ef7180', '#f58a3d', '#c5cf52', '#4aa6a1', '#8796cf', '#a88478',
-  '#e95736', '#f0a85a', '#82b45b', '#4da7c9', '#aa98cf', '#8b8e92',
-  '#df8278', '#f3bd55', '#4fb58f', '#5d8de0', '#a878ad', '#b5a99b',
+  '#b83242', '#7a2234', '#d45079', '#de7b8c', '#d96438', '#e58a2e',
+  '#d4a22a', '#b7a832', '#b26e3a', '#7d4e34', '#9e7e67', '#a8655e',
+  '#6c8c38', '#3f8f5c', '#246850', '#3ea688', '#24858d', '#3395ba',
+  '#3474d6', '#24427a', '#5661d1', '#8255c8', '#8c4b7e', '#4f5866',
 ];
 const WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'];
 const DEFAULT_EVENT_COLOR = '#91a9c7';
@@ -125,6 +125,7 @@ function normalizeState(input) {
   input.settings.alwaysOnTop = Boolean(input.settings.alwaysOnTop ?? input.settings.desktopPinned);
   delete input.settings.desktopPinned;
   input.settings.lightMode = Boolean(input.settings.lightMode);
+  input.settings.lifeLogEnabled = input.settings.lifeLogEnabled !== false;
   if (typeof LumaAppearance !== 'undefined') Object.assign(input.settings, LumaAppearance.normalize(input.settings));
   else if (input.settings.palette != null) input.settings.palette = String(input.settings.palette);
   input.settings.collapsedProjectIds = Array.isArray(input.settings.collapsedProjectIds)
@@ -510,8 +511,10 @@ function renderHeader() {
 
   const displayDate = taskDateFilter ? fromDateKey(taskDateFilter) : new Date();
   const lunar = formatLunarDate(displayDate);
-  const dateText = `${displayDate.getMonth() + 1}月${displayDate.getDate()}日 周${WEEKDAYS[displayDate.getDay()]}`;
-  dateSummaryText.textContent = dateText;
+  const shortDate = `${displayDate.getMonth() + 1}月${displayDate.getDate()}日`;
+  const weekdayText = `周${WEEKDAYS[displayDate.getDay()]}`;
+  const dateText = `${shortDate} ${weekdayText}`;
+  dateSummaryText.innerHTML = `${shortDate}<span class="date-summary-weekday"> ${weekdayText}</span>`;
   dateSummary.classList.toggle('filtered-date', Boolean(taskDateFilter));
   dateSummary.classList.toggle('expanded', expanded);
   dateSummary.setAttribute('aria-expanded', String(expanded));
@@ -560,6 +563,15 @@ function applyColorMode(lightMode) {
   document.documentElement.dataset.theme = enabled ? 'light' : 'dark';
   $('#lightModeToggle').checked = enabled;
   return enabled;
+}
+
+function applyLifeLogEnabled(enabled) {
+  const active = enabled !== false;
+  document.documentElement.dataset.lifelog = active ? 'on' : 'off';
+  const toggle = $('#lifeLogEnabledToggle');
+  if (toggle) toggle.checked = active;
+  window.LumaLifelog?.setEnabled?.(active);
+  return active;
 }
 
 function taskElement(task) {
@@ -660,9 +672,10 @@ function renderProjects() {
     group.style.setProperty('--group-color', project.color);
     group.innerHTML = `
       <header class="project-header">
-        <div class="project-title" role="button" tabindex="0" draggable="true" aria-expanded="${String(!projectCollapsed)}" title="点击展开/收起，拖拽排序，双击编辑分类"><span class="project-color-dot" aria-hidden="true"></span><span class="project-name">${escapeAttribute(project.name)}</span><button class="project-collapse" type="button" tabindex="-1" aria-hidden="true"></button><span class="project-progress">${completed.length}/${relevant.length || 0}</span></div>
+        <div class="project-title" role="button" tabindex="0" draggable="true" aria-expanded="${String(!projectCollapsed)}" title="点击展开/收起，拖拽排序，双击编辑分类"><span class="project-color-dot" aria-hidden="true"></span><span class="project-name">${escapeAttribute(project.name)}</span><button class="project-collapse" type="button" tabindex="-1" aria-hidden="true"></button></div>
         <div class="project-header-actions">
-          <button class="project-add-task" type="button" aria-label="在${escapeAttribute(project.name)}中添加待办" title="添加待办">＋</button>
+          <button class="project-more" type="button" aria-label="编辑分类 ${escapeAttribute(project.name)}" title="编辑分类"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="8" r="1.15"/><circle cx="8" cy="8" r="1.15"/><circle cx="12.5" cy="8" r="1.15"/></svg></button>
+          <button class="project-add-task" type="button" aria-label="在${escapeAttribute(project.name)}中添加待办" title="添加待办"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" aria-hidden="true"><path d="M4 8h8M8 4v8"/></svg></button>
         </div>
       </header>
       <div class="task-list" data-project-id="${project.id}"></div>
@@ -781,6 +794,7 @@ function renderProjects() {
       await reorderProject(draggedProjectId, project.id, after);
       draggedProjectId = null;
     });
+    group.querySelector('.project-more').addEventListener('click', () => openProjectDialog(project.id));
     const projectAddButton = group.querySelector('.project-add-task');
     projectAddButton.hidden = systemCalendarProject;
     projectAddButton.addEventListener('click', async () => {
@@ -1155,8 +1169,8 @@ function closeCalendarDetail() {
 function applyCalendarDetailHeight(detail, panel) {
   if (!detail || !panel) return;
   const panelRect = panel.getBoundingClientRect();
-  const maxH = Math.max(280, panelRect.height - 72);
-  const minH = 280;
+  const maxH = Math.max(280, panelRect.height - 56);
+  const minH = calendarDetailViewMode === 'editor' ? Math.min(520, maxH) : 280;
   let h = calendarDetailHeight || Math.min(560, maxH);
   h = Math.max(minH, Math.min(h, maxH));
   detail.style.setProperty('--calendar-detail-height', `${Math.round(h)}px`);
@@ -1164,12 +1178,25 @@ function applyCalendarDetailHeight(detail, panel) {
   detail.style.bottom = 'auto';
 }
 
+function findVisibleCalendarDateCell(panel, dateKey) {
+  if (!panel || !dateKey) return null;
+  if (panel.classList.contains('is-lifelog')) {
+    const lifelogCell = panel.querySelector(`.lifelog-cell[data-date="${dateKey}"]`);
+    if (lifelogCell?.offsetWidth) return lifelogCell;
+  }
+  if (panel.classList.contains('is-week')) {
+    const weekCell = panel.querySelector(`#weekBoard [data-date="${dateKey}"]`);
+    if (weekCell?.offsetWidth) return weekCell;
+  }
+  const monthCell = panel.querySelector(`.calendar-day[data-date="${dateKey}"]`);
+  if (monthCell?.offsetWidth) return monthCell;
+  return monthCell;
+}
+
 function positionCalendarDetail() {
   const detail = $('#calendarDetail');
   const panel = $('#calendarPanel');
-  const selectedCell = calendarDetailDate
-    ? panel?.querySelector(`.calendar-day[data-date="${calendarDetailDate}"]`)
-    : null;
+  const selectedCell = findVisibleCalendarDateCell(panel, calendarDetailDate);
   if (!detail || !panel || !selectedCell || detail.classList.contains('hidden')) return;
 
   applyCalendarDetailHeight(detail, panel);
@@ -2245,25 +2272,67 @@ async function toggleExpanded(force) {
 function renderColorChoices() {
   const host = $('#colorChoices');
   host.innerHTML = '';
+  const normalizedSelected = /^#[0-9a-f]{6}$/i.test(selectedProjectColor || '')
+    ? selectedProjectColor.toLowerCase()
+    : COLORS[0];
+  const isCustomSelected = !COLORS.some((c) => c.toLowerCase() === normalizedSelected);
+
+  const syncSelected = (nextColor) => {
+    selectedProjectColor = nextColor;
+    const target = nextColor.toLowerCase();
+    const matchedPreset = COLORS.some((c) => c.toLowerCase() === target);
+    host.querySelectorAll('.color-choice').forEach((choice) => {
+      const selected = choice.classList.contains('color-choice-custom')
+        ? !matchedPreset
+        : choice.dataset.color?.toLowerCase() === target;
+      choice.classList.toggle('selected', selected);
+      choice.setAttribute('aria-pressed', String(selected));
+    });
+  };
+
   COLORS.forEach((color) => {
     const button = document.createElement('button');
     button.type = 'button';
-    button.className = `color-choice${color === selectedProjectColor ? ' selected' : ''}`;
+    const isSelected = color.toLowerCase() === normalizedSelected;
+    button.className = `color-choice${isSelected ? ' selected' : ''}`;
     button.dataset.color = color;
     button.setAttribute('aria-label', `选择分类颜色 ${color}`);
-    button.setAttribute('aria-pressed', String(color === selectedProjectColor));
+    button.setAttribute('aria-pressed', String(isSelected));
     button.style.background = color;
     button.style.color = color;
-    button.addEventListener('click', () => {
-      selectedProjectColor = color;
-      host.querySelectorAll('.color-choice').forEach((choice) => {
-        const selected = choice.dataset.color === color;
-        choice.classList.toggle('selected', selected);
-        choice.setAttribute('aria-pressed', String(selected));
-      });
-    });
+    button.addEventListener('click', () => syncSelected(color));
     host.appendChild(button);
   });
+
+  const customLabel = document.createElement('label');
+  customLabel.className = `color-choice color-choice-custom${isCustomSelected ? ' selected' : ''}`;
+  customLabel.title = '自定义分类颜色';
+  customLabel.setAttribute('aria-label', '自定义分类颜色');
+  customLabel.setAttribute('aria-pressed', String(isCustomSelected));
+  customLabel.dataset.color = normalizedSelected;
+  if (isCustomSelected) {
+    customLabel.style.background = normalizedSelected;
+    customLabel.style.color = normalizedSelected;
+  }
+  const customInput = document.createElement('input');
+  customInput.type = 'color';
+  customInput.className = 'color-choice-native';
+  customInput.value = normalizedSelected;
+  customInput.setAttribute('aria-label', '选择自定义分类颜色');
+  customInput.addEventListener('input', (event) => {
+    const picked = String(event.target.value || '').toLowerCase();
+    if (!/^#[0-9a-f]{6}$/i.test(picked)) return;
+    customLabel.dataset.color = picked;
+    customLabel.style.background = picked;
+    customLabel.style.color = picked;
+    syncSelected(picked);
+  });
+  const customGlyph = document.createElement('span');
+  customGlyph.className = 'color-choice-custom-glyph';
+  customGlyph.setAttribute('aria-hidden', 'true');
+  customGlyph.textContent = '＋';
+  customLabel.append(customInput, customGlyph);
+  host.appendChild(customLabel);
 }
 
 async function saveProject(event) {
@@ -2271,7 +2340,7 @@ async function saveProject(event) {
   const name = $('#projectName').value.trim();
   if (!name) return;
   const selectedButtonColor = $('#colorChoices .color-choice.selected')?.dataset.color;
-  if (COLORS.includes(selectedButtonColor)) selectedProjectColor = selectedButtonColor;
+  if (/^#[0-9a-f]{6}$/i.test(selectedButtonColor || '')) selectedProjectColor = selectedButtonColor;
   const updatedAt = Date.now();
   if (editingProjectId) {
     const project = state.projects.find((item) => item.id === editingProjectId);
@@ -3032,6 +3101,7 @@ function bindEvents() {
   $('#settingsButton').addEventListener('click', async () => {
     $('#autoStartToggle').checked = await window.luma?.getAutoStart();
     $('#lightModeToggle').checked = Boolean(state.settings.lightMode);
+    $('#lifeLogEnabledToggle').checked = state.settings.lifeLogEnabled !== false;
     $('#opacitySlider').value = state.settings.panelOpacity;
     applyPanelOpacity(state.settings.panelOpacity);
     openSettingsDialog();
@@ -3081,6 +3151,11 @@ function bindEvents() {
   $('#lightModeToggle').addEventListener('change', async (event) => {
     state.settings.lightMode = applyColorMode(event.target.checked);
     await persist();
+  });
+  $('#lifeLogEnabledToggle').addEventListener('change', async (event) => {
+    state.settings.lifeLogEnabled = applyLifeLogEnabled(event.target.checked);
+    await persist();
+    if (calendarDetailDate) renderCalendarDetail();
   });
   $('#autoStartToggle').addEventListener('change', async (event) => {
     const actual = await window.luma?.setAutoStart(event.target.checked);
@@ -3146,6 +3221,7 @@ async function init() {
   state = normalizeState(saved);
   collapsedProjects = new Set(state.settings.collapsedProjectIds);
   applyColorMode(state.settings.lightMode);
+  applyLifeLogEnabled(state.settings.lifeLogEnabled);
   applyPanelOpacity(state.settings.panelOpacity);
   bindEvents();
   bindTimePickers();
