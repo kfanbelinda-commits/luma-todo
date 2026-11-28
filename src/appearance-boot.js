@@ -103,35 +103,6 @@
     return item;
   }
 
-  function bindProgressToggle(group) {
-    const actions = group.querySelector('.project-header-actions');
-    let progress = group.querySelector('.project-progress');
-    if (!progress || !actions) return;
-    if (progress.parentElement !== actions) actions.insertBefore(progress, actions.firstChild);
-
-    const hiddenToggle = group.querySelector('.completed-toggle');
-    if (!hiddenToggle || progress.dataset.boundToggle === '1') return;
-
-    const button = progress.tagName === 'BUTTON' ? progress : document.createElement('button');
-    if (button !== progress) {
-      button.type = 'button';
-      button.className = `${progress.className} is-toggle`.trim();
-      button.textContent = progress.textContent;
-      progress.replaceWith(button);
-      progress = button;
-    } else {
-      button.classList.add('is-toggle');
-    }
-    button.dataset.boundToggle = '1';
-    button.setAttribute('aria-expanded', hiddenToggle.getAttribute('aria-expanded') || 'false');
-    button.title = button.getAttribute('aria-expanded') === 'true' ? '收起已完成任务' : '查看已完成任务';
-    button.addEventListener('click', (event) => {
-      event.preventDefault();
-      event.stopPropagation();
-      hiddenToggle.click();
-    });
-  }
-
   function installRowPatches() {
     if (typeof taskElement === 'function' && taskElement.name !== 'patchedTaskElement') {
       const originalTaskElement = taskElement;
@@ -139,14 +110,6 @@
         return relocateOverdueChip(originalTaskElement(task));
       };
     }
-    if (typeof renderProjects === 'function' && renderProjects.name !== 'patchedRenderProjects') {
-      const originalRenderProjects = renderProjects;
-      renderProjects = function patchedRenderProjects() {
-        originalRenderProjects();
-        document.querySelectorAll('.project-group').forEach(bindProgressToggle);
-      };
-    }
-    document.querySelectorAll('.project-group').forEach(bindProgressToggle);
     document.querySelectorAll('.task-item').forEach(relocateOverdueChip);
   }
 

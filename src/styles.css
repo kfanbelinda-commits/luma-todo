@@ -12,7 +12,8 @@
   --orange: #f0a85a;
   --red: #ef7180;
   --panel-radius: 28px;
-  font-family: Inter, "SF Pro Display", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  --ui-font: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", system-ui, sans-serif;
+  font-family: var(--ui-font);
 }
 
 * { box-sizing: border-box; }
@@ -26,7 +27,7 @@ html, body {
   color: var(--ink);
 }
 
-button, input { font: inherit; }
+button, input, select, textarea { font: inherit; }
 button { color: inherit; }
 
 .app-shell {
