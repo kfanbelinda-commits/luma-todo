@@ -303,6 +303,14 @@ test('complex Apple schedules refuse date/time rewrites instead of flattening th
   );
 });
 
+function localParts(isoWithOffset) {
+  const date = new Date(isoWithOffset);
+  return {
+    date: `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`,
+    time: `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`,
+  };
+}
+
 test('flight event with VTIMEZONE, VALARM, TZID and overnight DURATION parses true event dates and notes', () => {
   const flightIcs = [
     'BEGIN:VCALENDAR',
@@ -337,13 +345,15 @@ test('flight event with VTIMEZONE, VALARM, TZID and overnight DURATION parses tr
   ].join('\r\n');
 
   const parsed = parseIcloudEvent(flightIcs, '/flight/eu2861.ics', '"flight-1"', { name: '飞行计划', url: 'https://qa.invalid/flights/' });
+  const expectedStart = localParts('2026-12-04T21:00:00+08:00');
+  const expectedEnd = localParts('2026-12-05T00:35:00+08:00');
   assert.ok(parsed);
   assert.equal(parsed.uid, 'flight-eu2861@icloud');
   assert.equal(parsed.title, '乘坐 EU2861 成都飞往目的地');
-  assert.equal(parsed.dueDate, '2026-12-04');
-  assert.equal(parsed.time, '21:00');
-  assert.equal(parsed.endDate, '2026-12-05');
-  assert.equal(parsed.endTime, '00:35');
+  assert.equal(parsed.dueDate, expectedStart.date);
+  assert.equal(parsed.time, expectedStart.time);
+  assert.equal(parsed.endDate, expectedEnd.date);
+  assert.equal(parsed.endTime, expectedEnd.time);
   assert.match(parsed.notes, /天府国际机场 T2/);
   assert.match(parsed.notes, /座位 12A/);
 });
@@ -371,9 +381,11 @@ test('single-occurrence Apple TZID event can be rescheduled in Luma without thro
   ].join('\r\n');
 
   const parsed = parseIcloudEvent(ics, '/qa/interview.ics', '"1"', calendar);
-  assert.equal(parsed.dueDate, '2026-11-03');
-  assert.equal(parsed.time, '14:00');
-  assert.equal(parsed.endTime, '15:00');
+  const expectedStart = localParts('2026-11-03T14:00:00+08:00');
+  const expectedEnd = localParts('2026-11-03T15:00:00+08:00');
+  assert.equal(parsed.dueDate, expectedStart.date);
+  assert.equal(parsed.time, expectedStart.time);
+  assert.equal(parsed.endTime, expectedEnd.time);
 
   const moved = baseTask({
     id: 'icloud-single-tzid-event',
