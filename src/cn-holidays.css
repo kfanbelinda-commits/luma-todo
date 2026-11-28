@@ -82,5 +82,5 @@ html[data-theme="light"] .day-holiday-work {
 }
 .calendar-day.muted .day-extension-mark { opacity: .72; }
 
-.day-extension-mark {color:var(--extension-color);background:var(--extension-bg);}
-html[data-theme="light"] .day-extension-mark {color:var(--extension-light-color);background:var(--extension-light-bg);}
+.day-extension-mark {color:var(--extension-color, #d4a853);background:var(--extension-bg, rgba(212, 168, 83, .14));}
+html[data-theme="light"] .day-extension-mark {color:var(--extension-light-color, #94681d);background:var(--extension-light-bg, rgba(180, 134, 48, .12));}

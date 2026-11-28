@@ -150,9 +150,15 @@
   function badges(date,className,short=false) {
     return getAll(date).map(mark=>{
       const a=mark.appearance || {};
-      const color=value=>/^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(value || '')?value:'inherit';
-      const style='--extension-color:'+color(a.color)+';--extension-bg:'+color(a.background)+';--extension-light-color:'+color(a.lightColor || a.color)+';--extension-light-bg:'+color(a.lightBackground || a.background);
-      return '<span class="'+className+'" style="'+style+'" title="'+escape(mark.label)+'" aria-label="'+escape(mark.label)+'">'+escape(short?mark.short:mark.label)+'</span>';
+      const hex=value=>/^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(value || '')?value:'';
+      const vars=[
+        ['--extension-color',hex(a.color)],
+        ['--extension-bg',hex(a.background)],
+        ['--extension-light-color',hex(a.lightColor || a.color)],
+        ['--extension-light-bg',hex(a.lightBackground || a.background)],
+      ].filter(([,v])=>v).map(([k,v])=>k+':'+v).join(';');
+      const styleAttr=vars?' style="'+vars+'"':'';
+      return '<span class="'+className+'"'+styleAttr+' title="'+escape(mark.label)+'" aria-label="'+escape(mark.label)+'">'+escape(short?mark.short:mark.label)+'</span>';
     }).join('');
   }
   function syncWindowAnchor(options = {}) {

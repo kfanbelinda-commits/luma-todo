@@ -532,10 +532,14 @@ html[data-theme="light"][data-palette="warm"] .project-group .project-name {
   font-weight: 400;
 }
 .project-group > .completed-toggle {
-  display: flex;
-  margin: 2px 8px 2px auto;
+  display: inline-flex;
+  width: auto;
+  min-width: 75px;
+  margin: 2px 4px 2px auto;
   align-self: flex-end;
-  justify-content: flex-end;
+  justify-content: flex-start;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Keep narrow Todo header crisp with zero date-pill overflow or button collision */

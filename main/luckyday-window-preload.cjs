@@ -46,7 +46,106 @@ function applyLuckyDaySelection(payload) {
   void webFrame.executeJavaScript(script).catch(() => {});
 }
 
+function installSubframeCalendarBridge() {
+  const script = `(() => {
+    if (window.__lumaLuckyDaySubframeBridge) return;
+    window.__lumaLuckyDaySubframeBridge = true;
+
+    const sendDraftToLuma = (options) => {
+      if (!options || !window.luckyDayLuma?.openCalendarDraft) return;
+      const rawStart = options.beijingStart ?? options.start;
+      const rawEnd = options.beijingEnd ?? options.end;
+      const startDate = new Date(rawStart);
+      if (!Number.isFinite(startDate.getTime())) return;
+      const startMs = Math.trunc(startDate.getTime());
+      const parsedEnd = new Date(rawEnd);
+      const endMs = Number.isFinite(parsedEnd.getTime()) && parsedEnd.getTime() > startMs
+        ? Math.trunc(parsedEnd.getTime())
+        : startMs + 7200000;
+      if (typeof closeQuickTongshu === 'function') closeQuickTongshu();
+      void window.luckyDayLuma.openCalendarDraft({
+        title: String(options.title || '吉课日程').trim().slice(0, 120),
+        description: String(options.description || '').trim().slice(0, 4000),
+        start: startMs,
+        end: endMs,
+      }).catch((err) => console.warn('无法打开 Luma 日程草稿', err));
+    };
+
+    const wrapFrameCalendar = (win) => {
+      if (!win || !win.JikeCalendar || win.JikeCalendar.__lumaWrapped) return;
+      const base = win.JikeCalendar;
+      const wrapped = Object.assign({}, base, {
+        downloadEvent: (opts) => sendDraftToLuma(opts),
+        openGoogleEvent: (opts) => sendDraftToLuma(opts),
+        openIcloudEvent: (opts) => sendDraftToLuma(opts),
+      });
+      Object.defineProperty(wrapped, '__lumaWrapped', { value: true });
+      try { win.JikeCalendar = Object.freeze(wrapped); } catch (_) {}
+    };
+
+    const patchFrame = (frame) => {
+      if (!frame || frame.tagName !== 'IFRAME') return;
+      try {
+        const win = frame.contentWindow;
+        const doc = frame.contentDocument;
+        if (!win || !doc || !doc.documentElement) return;
+        try { win.luckyDayLuma = window.luckyDayLuma; } catch (_) {}
+        wrapFrameCalendar(win);
+        if (!doc.getElementById('lumaCalMenuOverride')) {
+          const style = doc.createElement('style');
+          style.id = 'lumaCalMenuOverride';
+          style.textContent = '.cal-menu .cal-options { display: none !important; } .cal-menu[open] summary { background: #F1E9D8 !important; color: #7A561D !important; }';
+          (doc.head || doc.documentElement).appendChild(style);
+        }
+        doc.querySelectorAll('details.cal-menu > summary').forEach((s) => {
+          s.title = '加入 Luma 日程';
+          s.setAttribute('aria-label', '加入 Luma 日程');
+        });
+        if (!doc.__lumaCalClickBound) {
+          doc.__lumaCalClickBound = true;
+          doc.addEventListener('click', (event) => {
+            const summary = event.target?.closest?.('details.cal-menu > summary');
+            if (!summary) return;
+            const menu = summary.parentElement;
+            const actionBtn = menu?.querySelector('.cal-options .cal-option:last-child, .cal-options .cal-option');
+            if (!actionBtn) return;
+            event.preventDefault();
+            event.stopPropagation();
+            event.stopImmediatePropagation();
+            menu.open = false;
+            wrapFrameCalendar(win);
+            actionBtn.click();
+          }, true);
+        }
+      } catch (_) {}
+    };
+
+    const bindFrame = (frame) => {
+      if (!frame || frame.tagName !== 'IFRAME') return;
+      if (!frame.__lumaLoadBound) {
+        frame.__lumaLoadBound = true;
+        frame.addEventListener('load', () => patchFrame(frame));
+      }
+      patchFrame(frame);
+    };
+
+    document.querySelectorAll('iframe').forEach(bindFrame);
+    const observer = new MutationObserver((mutations) => {
+      for (const mutation of mutations) {
+        for (const node of mutation.addedNodes) {
+          if (node?.nodeType !== 1) continue;
+          if (node.tagName === 'IFRAME') bindFrame(node);
+          else node.querySelectorAll?.('iframe').forEach(bindFrame);
+        }
+      }
+    });
+    observer.observe(document.documentElement, { childList: true, subtree: true });
+  })()`;
+  void webFrame.executeJavaScript(script).catch(() => {});
+}
+
 function mountCloseButton() {
+  installSubframeCalendarBridge();
   const header = document.querySelector('.hd');
   if (!header || header.querySelector('.luma-luckyday-close')) return;
   const closeBtn = document.createElement('button');

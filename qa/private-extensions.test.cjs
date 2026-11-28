@@ -238,6 +238,9 @@ test("LuckyDay window uses frameless single-close chrome, hides on detail close,
   assert.match(luckyPreloadSrc, /\.luma-luckyday-close/);
   assert.match(luckyPreloadSrc, /luckyday:close-window/);
   assert.match(luckyPreloadSrc, /luckyday:select-date/);
+  assert.match(luckyPreloadSrc, /installSubframeCalendarBridge/);
+  assert.match(luckyPreloadSrc, /details\.cal-menu > summary/);
+  assert.match(windowSrc, /frame\?\.url\.startsWith\(`\$\{scheme\}:\/\/luckyday\/`\)/);
 
   assert.match(appSrc, /function closeCalendarDetail\(\)[\s\S]*?LumaExtensions\?\.closeWindow\?\.\(\)/);
   assert.match(appSrc, /function openCalendarDetail\(dateKey\)[\s\S]*?scheduleExtensionWindowSync\(\{\s*syncDate:\s*true\s*\}\)/);

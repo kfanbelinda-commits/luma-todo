@@ -174,15 +174,17 @@ function createPrivateExtensionWindows(windowRoot, openCalendarDraft) {
   ipcMain.handle('luckyday:open-calendar-draft', async (event, payload) => {
     const window = windows.get('luckyday')?.window;
     const frame = event.senderFrame;
-    if (!window || event.sender !== window.webContents || frame?.parent
-      || !frame?.url.startsWith(`${scheme}://luckyday/index.html?`)) {
+    const topFrame = frame?.top || frame;
+    if (!window || event.sender !== window.webContents
+      || !frame?.url.startsWith(`${scheme}://luckyday/`)
+      || !topFrame?.url.startsWith(`${scheme}://luckyday/index.html`)) {
       throw new Error('只能从吉课通书窗口添加日程');
     }
     const title = typeof payload?.title === 'string' ? payload.title.trim() : '';
     const notes = typeof payload?.description === 'string' ? payload.description.trim() : '';
     const { start, end } = payload || {};
     if (!title || title.length > 120 || notes.length > 4000 || !Number.isSafeInteger(start)
-      || !Number.isSafeInteger(end) || end - start !== 7200000) {
+      || !Number.isSafeInteger(end) || end <= start || end - start > 86400000) {
       throw new Error('吉课日程内容无效');
     }
     const startTime = localCalendarTime(start);
