@@ -1,8 +1,10 @@
 # Luma Todo
 
+仓库地址：[https://github.com/kfanbelinda-commits/luma-todo](https://github.com/kfanbelinda-commits/luma-todo)
+
 ![Luma Todo](./assets/cover.jpg)
 
-一个轻量的桌面待办、月历与生活记录工具，同时提供 **macOS（Apple 芯片）** 与 **Windows** 两个版本。
+一个轻量的桌面待办、月历与生活记录工具，同时提供 **macOS（Apple 芯片）** 与 **Windows** 两个版本。当前版本为 **v1.9.5**。
 
 ![界面预览](./assets/Lumatodo.png)
 
@@ -31,30 +33,32 @@
 - **完整农历与节假日**：月历显示农历、中国法定节假日/调休标记，支持跨天日程拖拽与边沿拉伸调整
 - **LifeLog 生活记录（可随时开关）**：支持心情、天气、随笔与最多 9 张照片纯本地保存，可在设置中随时隐藏或开启
 - **双平台同步体系**：
-  - **macOS**：待办通过原生 EventKit 双向同步 **Apple 提醒事项**；日程通过 CalDAV 与 **iCloud 多日历**（主日历双向读写 + 自动聚合航班、携程、个人等伴随日历）同步，且不向日历写入待办镜像
-  - **Windows**：支持 **Google Tasks / Google Calendar** 双向同步，以及 **iCloud 日历** 日程与待办镜像同步
+  - **macOS**：待办通过原生 EventKit 双向同步 **Apple 提醒事项**；日程（含备注）通过 CalDAV 与 **iCloud 多日历** 同步，主日历可读写，并自动拉取航班、携程、个人等伴随日历。待办与日程分两条轨道，互不混写。详见 [Mac 同步逻辑](./docs/Mac同步逻辑.md)
+  - **Windows**：支持 **Google Tasks / Google Calendar** 双向同步，以及 **iCloud 日历** 的日程同步
 - **自动检查更新**：Windows 与 macOS 均支持检测 GitHub Releases 新版本并一键重启安装
 - **外观与窗口控制**：4 套深浅主题（Paper / Warm / Graphite / Dusk）、0%–100% 透明度、置顶、开机自启，以及本地每日自动备份与 JSON 导出
 
 ## 同步说明
 
-### macOS：Apple 提醒事项 + iCloud 多日历（双轨分离）
+Mac 版的完整同步流程（触发时机、增删改如何映射、冲突与删除保护、备份与凭据存放）见 [Mac 同步逻辑](./docs/Mac同步逻辑.md)。
+
+### macOS：Apple 提醒事项 + iCloud 多日历（两条轨道，互不混写）
 - **我的待办 ↔ Apple 提醒事项**：在「设置 → Apple 提醒事项」中授权并选定专用 iCloud 列表（建议新建 `Luma Todo`），新建、修改日期时间、勾选完成与删除都会自动与 iPhone 双向同步（重复提醒会自动跳过）。
 - **日历日程 ↔ iCloud 日历**：在「设置 → iCloud 日历」填入 Apple ID 邮箱和 **App 专用密码**，选定主日历：
-  - Luma 中新建的日程默认写入该主日历并与 iPhone 双向同步；
+  - Luma 中新建的日程默认写入该主日历并与 iPhone 双向同步，日程备注也会一并同步；
   - 同一 iCloud 账号下的其他日程日历（如 `飞行计划`、`携程`、`个人` 等）会自动一并拉取，支持复杂时区（`TZID`）与跨夜时长（`DURATION`），编辑后按原日历回写；
-  - 待办**不会**往日历写入镜像条目，保持日历整洁；启动 Luma 后会自动读取已保存的钥匙串连接并后台同步。
+  - 启动 Luma 后会自动读取已保存的钥匙串连接并后台同步。
 
 ### Windows：Google 与 iCloud 同步
 - **Google 同步**：普通与日期任务同步至 Google Tasks，日程同步至 Google Calendar，Google 原有外部日历以只读方式展示，分类元数据随云端同步。
-- **iCloud 日历同步**：支持选定 iCloud 日历双向同步日程，并可选将有日期的待办镜像至 Apple 日历（以 `□` / `✓` 标记状态）。
+- **iCloud 日历同步**：支持选定 iCloud 日历双向同步日程。
 
 ## 数据与隐私
 
-Luma Todo 的任务、LifeLog 与每日备份均保存在本机。
+Luma Todo 的任务、LifeLog 与每日备份均保存在本机。Life Log 与照片只在本地保存，不随提醒事项或 iCloud 日历同步。
 
 Google 登录令牌与 Apple/iCloud 凭据均通过系统安全存储加密保存。项目不收集任何遥测数据，个人任务、日历与生活记录不会上传到 GitHub。
 
 ## 使用说明
 
-详细的新建、编辑、拖动、分类和同步操作，请查看《Luma Todo 产品使用说明书》。
+详细的新建、编辑、拖动、分类和同步操作，请查看《Luma Todo 产品使用说明书》。Mac 同步逻辑的代码级说明见 [Mac 同步逻辑](./docs/Mac同步逻辑.md)。
