@@ -1,8 +1,5 @@
 # Luma Todo
 
-仓库地址：[https://github.com/kfanbelinda-commits/luma-todo](https://github.com/kfanbelinda-commits/luma-todo)
-
-![Luma Todo](./assets/cover.jpg)
 
 一个轻量的桌面待办、月历与生活记录工具，同时提供 **macOS（Apple 芯片）** 与 **Windows** 两个版本。当前版本为 **v1.9.5**。
 
