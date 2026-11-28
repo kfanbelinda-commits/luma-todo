@@ -2,9 +2,19 @@
 
 // Only fields represented by the Apple mirror belong in the sync baseline.
 // Todo duration/color and Event completion remain local presentation details.
-const FIELDS = ['title', 'dueDate', 'time', 'endDate', 'endTime', 'completed', 'eventColor'];
+const FIELDS = ['title', 'dueDate', 'time', 'endDate', 'endTime', 'completed', 'eventColor', 'notes'];
 const SCHEDULE = ['dueDate', 'time', 'endDate', 'endTime'];
 const DEFAULT_COLOR = '#91a9c7';
+
+function normalizeNotes(value) {
+  return String(value || '').replace(/\r?\n/g, '\n').trim();
+}
+
+function snapshotValue(snap, field) {
+  if (!snap) return '';
+  if (field === 'notes') return normalizeNotes(snap.notes);
+  return snap[field];
+}
 
 function snapshot(item, itemType = item.itemType, remote = false) {
   const todo = itemType !== 'event';
@@ -24,11 +34,12 @@ function snapshot(item, itemType = item.itemType, remote = false) {
     endTime: todo || !time ? '' : String(item.endTime || time),
     completed: todo && completed,
     eventColor: todo ? '' : (/^#[0-9a-f]{6}$/i.test(item.eventColor || '') ? item.eventColor.toLowerCase() : DEFAULT_COLOR),
+    notes: todo ? '' : normalizeNotes(item.notes),
   };
 }
 
 function same(a, b) {
-  return Boolean(a && b && FIELDS.every((field) => a[field] === b[field]));
+  return Boolean(a && b && FIELDS.every((field) => snapshotValue(a, field) === snapshotValue(b, field)));
 }
 
 function validSchedule(value, itemType) {
@@ -45,19 +56,29 @@ function validSchedule(value, itemType) {
 }
 
 function mergeSnapshots(base, local, remote, itemType) {
-  if (!base && !same(local, remote)) return { type: 'missing-baseline', fields: FIELDS.filter((key) => local[key] !== remote[key]) };
-  const merged = { ...local };
+  if (!base && !same(local, remote)) {
+    return { type: 'missing-baseline', fields: FIELDS.filter((key) => snapshotValue(local, key) !== snapshotValue(remote, key)) };
+  }
+  const merged = { ...local, notes: snapshotValue(local, 'notes') };
   const fields = [];
   for (const key of FIELDS) {
-    if (local[key] === remote[key]) continue;
-    if (base && local[key] === base[key]) merged[key] = remote[key];
-    else if (!base || remote[key] !== base[key]) fields.push(key);
+    const lVal = snapshotValue(local, key);
+    const rVal = snapshotValue(remote, key);
+    if (lVal === rVal) continue;
+    // Legacy baseline without `notes` adopts remote notes cleanly if local has none.
+    if (key === 'notes' && base && !Object.hasOwn(base, 'notes')) {
+      if (!lVal) { merged.notes = rVal; continue; }
+      if (!rVal) { merged.notes = lVal; continue; }
+    }
+    const bVal = base ? snapshotValue(base, key) : undefined;
+    if (base && lVal === bVal) merged[key] = rVal;
+    else if (!base || rVal !== bVal) fields.push(key);
   }
   if (fields.length) return { type: 'both-modified', fields };
   // Switching all-day/timed and changing the other end are coupled edits.
   if (base && Boolean(local.time) !== Boolean(remote.time)
-    && SCHEDULE.some((key) => local[key] !== base[key])
-    && SCHEDULE.some((key) => remote[key] !== base[key])) {
+    && SCHEDULE.some((key) => snapshotValue(local, key) !== snapshotValue(base, key))
+    && SCHEDULE.some((key) => snapshotValue(remote, key) !== snapshotValue(base, key))) {
     return { type: 'schedule-conflict', fields: SCHEDULE };
   }
   if (!validSchedule(merged, itemType)) return { type: 'invalid-schedule', fields: SCHEDULE };
@@ -66,9 +87,14 @@ function mergeSnapshots(base, local, remote, itemType) {
 
 function applySnapshot(task, value) {
   const keys = task.itemType === 'event'
-    ? FIELDS.filter((key) => key !== 'completed')
+    ? FIELDS.filter((key) => key !== 'completed' && key !== 'notes')
     : ['title', 'dueDate', 'time', 'completed'];
   for (const key of keys) task[key] = value[key];
+  if (task.itemType === 'event') {
+    const notes = normalizeNotes(value.notes);
+    if (notes) task.notes = notes;
+    else delete task.notes;
+  }
 }
 
 function markConflict(target, type, local, remote, remoteEtag, fields = []) {
@@ -167,7 +193,7 @@ async function syncCalendar(state, calendar, io, options = {}) {
     let removed = false;
     let restoredFromApple = false;
     try {
-      if (!remote) {
+      if (!remote || remote.cancelled) {
         removed = true;
       } else {
         const remoteValue = snapshot(remote, entry.itemType, true);
@@ -248,41 +274,46 @@ async function syncCalendar(state, calendar, io, options = {}) {
     let removeLocal = false;
     try {
       for (let attempt = 0; attempt < 2; attempt += 1) {
-        const remoteValue = remote ? snapshot(remote, task.itemType, true) : null;
-        const choice = resolutionFor(task, local, remoteValue, remote?.etag);
+        const remoteCancelled = Boolean(remote?.cancelled);
+        const activeRemote = remoteCancelled ? null : remote;
+        const remoteValue = activeRemote ? snapshot(activeRemote, task.itemType, true) : null;
+        const effectiveEtag = remoteCancelled ? (remote?.etag || '') : (activeRemote?.etag || '');
+        const choice = resolutionFor(task, local, remoteValue, effectiveEtag);
         let value = local;
-        if (!remote && linked) {
-          // Even a confirmed remote deletion must not silently erase local
-          // history. Only a choice for this exact reviewed version may do so.
-          if (choice === 'remote') {
+        if ((!activeRemote && linked) || remoteCancelled) {
+          const localUnchanged = Boolean(task.lastIcloudSnapshot && same(task.lastIcloudSnapshot, local));
+          // Native Apple external calendar events cancelled in iCloud disappear
+          // cleanly when untouched locally; locally edited or Luma-origin items
+          // prompt before erasing local work.
+          if (choice === 'remote' || (remoteCancelled && task.icloudExternal && localUnchanged)) {
             removeLocal = true;
             summary.deleted += 1;
             break;
           }
           if (choice !== 'local') {
-            markConflict(task, same(task.lastIcloudSnapshot, local)
-              ? 'remote-deleted' : 'remote-deleted-local-modified', local, null, '');
+            markConflict(task, localUnchanged
+              ? 'remote-deleted' : 'remote-deleted-local-modified', local, null, effectiveEtag);
             break;
           }
-        } else if (remote) {
+        } else if (activeRemote) {
           if (choice === 'remote') value = remoteValue;
           else if (choice !== 'local') {
             const result = mergeSnapshots(task.lastIcloudSnapshot, local, remoteValue, task.itemType);
             if (!result.merged) {
-              markConflict(task, result.type, local, remoteValue, remote.etag, result.fields);
+              markConflict(task, result.type, local, remoteValue, activeRemote.etag, result.fields);
               break;
             }
             value = result.merged;
           }
           if (same(value, remoteValue)) {
-            finish(task, value, remote, calendar);
+            finish(task, value, activeRemote, calendar);
             if (!same(local, value)) summary.downloaded += 1;
             else summary.unchanged += 1;
             break;
           }
         }
         if (!validSchedule(value, task.itemType)) {
-          markConflict(task, 'invalid-schedule', local, remoteValue, remote?.etag, SCHEDULE);
+          markConflict(task, 'invalid-schedule', local, remoteValue, effectiveEtag, SCHEDULE);
           break;
         }
         if (remote && !remote.etag) {
@@ -292,7 +323,8 @@ async function syncCalendar(state, calendar, io, options = {}) {
         const uid = remote?.uid || task.icloudUid || io.uid(task.id);
         const href = remote?.href || task.icloudHref || calendar.url.replace(/\/?$/, '/') + encodeURIComponent(uid) + '.ics';
         const upload = { ...task };
-        if (remote?.rawIcs) upload.icloudRawIcs = String(remote.rawIcs);
+        if (activeRemote?.rawIcs) upload.icloudRawIcs = String(activeRemote.rawIcs);
+        else if (remoteCancelled) delete upload.icloudRawIcs;
         applySnapshot(upload, value);
         // Retain the attempted resource if a response is lost after Apple saves
         // it, so a concurrent local deletion can still queue reconciliation.
@@ -303,8 +335,8 @@ async function syncCalendar(state, calendar, io, options = {}) {
           let saved = { href, uid, etag };
           if (!etag) {
             saved = await io.get(href);
-            if (!saved || !same(value, snapshot(saved, task.itemType, true))) {
-              markConflict(task, 'write-unconfirmed', local, saved ? snapshot(saved, task.itemType, true) : null, saved?.etag);
+            if (!saved || saved.cancelled || !same(value, snapshot(saved, task.itemType, true))) {
+              markConflict(task, 'write-unconfirmed', local, saved && !saved.cancelled ? snapshot(saved, task.itemType, true) : null, saved?.etag);
               break;
             }
           }

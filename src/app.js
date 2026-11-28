@@ -124,6 +124,7 @@ function normalizeState(input) {
         uid: String(item.uid || ''),
         etag: String(item.etag || ''),
         calendarUrl: item.calendarUrl,
+        calendarName: String(item.calendarName || item.task?.icloudCalendarName || ''),
         itemType: item.itemType === 'event' ? 'event' : 'todo',
         deletedAt: Number(item.deletedAt || 0),
         lastIcloudSnapshot: item.lastIcloudSnapshot || null,
@@ -2231,6 +2232,7 @@ async function deleteTask(id) {
       uid: task.icloudUid || task.icloudPendingUid || '',
       etag: task.lastIcloudEtag || task.icloudEtag || '',
       calendarUrl: task.icloudCalendarUrl,
+      calendarName: String(task.icloudCalendarName || ''),
       itemType: task.itemType === 'event' ? 'event' : 'todo',
       deletedAt: Date.now(),
       lastIcloudSnapshot: task.lastIcloudSnapshot ? structuredClone(task.lastIcloudSnapshot) : null,
@@ -2927,30 +2929,40 @@ async function connectIcloud() {
 }
 
 function icloudConflictEntries() {
-  const calendarUrl = $('#icloudCalendarSelect').value;
   const checkingTodoMirrors = !state.settings?.appleReminders?.enabled;
   return [
     ...state.tasks.filter((task) => (checkingTodoMirrors || task.itemType === 'event')
-      && !task.appleReminder && task.icloudCalendarUrl === calendarUrl && task.icloudConflict),
+      && !task.appleReminder && Boolean(task.icloudCalendarUrl) && task.icloudConflict),
     ...(state.icloudDeletedItems || []).filter((item) => (checkingTodoMirrors || item.itemType === 'event')
-      && !item.task?.appleReminder && item.calendarUrl === calendarUrl && item.icloudConflict),
+      && !item.task?.appleReminder && Boolean(item.calendarUrl) && item.icloudConflict),
   ];
 }
 
 function refreshIcloudConflictButton() {
+  const resolveCalLabel = (item) => {
+    const direct = String(item?.icloudCalendarName || item?.calendarName || item?.task?.icloudCalendarName || '').trim();
+    if (direct) return direct;
+    const targetUrl = String(item?.icloudCalendarUrl || item?.calendarUrl || '');
+    if (!targetUrl) return '';
+    const option = [...($('#icloudCalendarSelect')?.options || [])].find((opt) => opt.value === targetUrl);
+    return option ? String(option.textContent || '').trim() : '';
+  };
+  const selectedUrl = $('#icloudCalendarSelect')?.value || '';
   const count = icloudConflictEntries().length;
   const button = $('#resolveIcloudConflicts');
   button.hidden = count === 0;
   button.textContent = '处理同步冲突（' + count + '）';
-  const calendarUrl = $('#icloudCalendarSelect').value;
   const failures = [
-    ...state.tasks.filter((task) => task.icloudCalendarUrl === calendarUrl && task.icloudSyncError),
-    ...(state.icloudDeletedItems || []).filter((item) => item.calendarUrl === calendarUrl && item.icloudSyncError),
+    ...state.tasks.filter((task) => Boolean(task.icloudCalendarUrl) && task.icloudSyncError),
+    ...(state.icloudDeletedItems || []).filter((item) => Boolean(item.calendarUrl) && item.icloudSyncError),
   ];
   $('#icloudFailures').hidden = failures.length === 0;
   $('#icloudFailureList').replaceChildren(...failures.map((item) => {
     const row = document.createElement('li');
-    row.textContent = (item.title || item.task?.title || '已删除事项') + (item.href ? '（待同步删除）' : '') + '：' + item.icloudSyncError;
+    const itemUrl = String(item?.icloudCalendarUrl || item?.calendarUrl || '');
+    const calLabel = itemUrl && itemUrl !== selectedUrl ? resolveCalLabel(item) : '';
+    const prefix = calLabel ? `[${calLabel}] ` : '';
+    row.textContent = prefix + (item.title || item.task?.title || '已删除事项') + (item.href ? '（待同步删除）' : '') + '：' + item.icloudSyncError;
     return row;
   }));
 }
@@ -2967,12 +2979,21 @@ function showIcloudConflict(requestedIndex = 0) {
   $('#icloudConflictPrevious').onclick = () => showIcloudConflict(index - 1);
   $('#icloudConflictNext').onclick = () => showIcloudConflict(index + 1);
   const conflict = entry.icloudConflict;
+  const selectedUrl = $('#icloudCalendarSelect')?.value || '';
+  const entryUrl = String(entry?.icloudCalendarUrl || entry?.calendarUrl || '');
+  const directCal = String(entry?.icloudCalendarName || entry?.calendarName || entry?.task?.icloudCalendarName || '').trim();
+  const optionCal = !directCal && entryUrl
+    ? String(([...($('#icloudCalendarSelect')?.options || [])].find((opt) => opt.value === entryUrl)?.textContent) || '').trim()
+    : '';
+  const calLabel = (entryUrl && entryUrl !== selectedUrl) ? (directCal || optionCal) : '';
+  const calPrefix = calLabel ? `【日历：${calLabel}】` : '';
   const reasons = {
     'both-modified': '双方修改了相同内容。',
     'missing-baseline': '这条旧事项尚无同步基线，无法安全判断修改来自哪一边。',
     'local-deleted-remote-modified': 'Luma 已删除，Apple 仍有修改后的内容。',
+    'delete-version-changed': 'Luma 待删除事项在 Apple 端版本已变化，请确认是否继续删除或恢复。',
     'remote-deleted': 'Apple 中已找不到这条事项，本地记录已保留。请确认是否保留本地内容，或从本地移除。',
-    'remote-deleted-local-modified': 'Apple 已删除，Luma 内容有修改或尚无同步基线。',
+    'remote-deleted-local-modified': 'Apple 已删除或已取消，Luma 内容有修改或尚无同步基线。',
     'schedule-conflict': '双方日期和时间修改相互关联，需要选择完整版本。',
     'invalid-schedule': '合并后的日期和时间无效，请选择有效版本或先编辑事项。',
     'missing-etag': 'Apple 未返回可用于安全写入的版本信息，请稍后重试同步。',
@@ -2983,8 +3004,9 @@ function showIcloudConflict(requestedIndex = 0) {
     : [value.title, '开始：' + value.dueDate + (value.time ? ' ' + value.time : ' · 全天'),
       value.endDate ? '结束：' + value.endDate + (value.endTime ? ' ' + value.endTime : '') : '',
       entry.itemType === 'todo' ? (value.completed ? '已完成' : '未完成') : '',
-      value.eventColor ? '颜色：' + value.eventColor : ''].filter(Boolean).join('\n');
-  $('#icloudConflictReason').textContent = reasons[conflict.type] || '双方内容需要确认。';
+      value.eventColor ? '颜色：' + value.eventColor : '',
+      value.notes ? '备注：' + value.notes : ''].filter(Boolean).join('\n');
+  $('#icloudConflictReason').textContent = calPrefix + (reasons[conflict.type] || '双方内容需要确认。');
   $('#icloudConflictLocal').value = format(conflict.local ?? null);
   $('#icloudConflictRemote').value = format(conflict.remote ?? null);
   $('#icloudKeepLocal').textContent = conflict.local === null ? '保留 Luma 删除' : '保留 Luma';
