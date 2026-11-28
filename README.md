@@ -8,18 +8,24 @@
 
 ## 下载与安装
 
-**[前往 GitHub Releases 下载最新版](https://github.com/kfanbelinda-commits/luma-todo/releases/latest)**
+请按操作系统下载对应版本：**macOS 为 v1.9.4，Windows 为 v1.7.9**。
 
-### macOS 版（Apple 芯片 / arm64）
-- 下载最新 `Luma-Todo-*-mac-arm64.zip`，解压后将 `Luma Todo.app` 拖入「应用程序」文件夹。
+### macOS 版（Apple 芯片 / arm64 · v1.9.4）
+
+**[下载 macOS v1.9.4（ZIP）](https://github.com/kfanbelinda-commits/luma-todo/releases/download/v1.9.4/Luma-Todo-1.9.4-mac-arm64.zip)** · [查看该版本发布页](https://github.com/kfanbelinda-commits/luma-todo/releases/tag/v1.9.4)
+
+- 解压后将 `Luma Todo.app` 拖入「应用程序」文件夹。
 - 因当前为个人测试版暂未做苹果公证，首次打开若提示「已损坏」或「无法验证开发者」，在终端运行以下命令后即可正常启动：
   ```bash
   xattr -cr "/Applications/Luma Todo.app"
   ```
 - 顶部菜单栏左键点击 Luma 图标可直接弹出窗口，右键可隐藏或退出。
 
-### Windows 版（x64）
-- 下载最新 `Luma-Todo-Setup-*.exe` 运行安装（或解压同名 ZIP 后运行）。
+### Windows 版（x64 · v1.7.9）
+
+**[下载 Windows v1.7.9 安装程序（EXE）](https://github.com/kfanbelinda-commits/luma-todo/releases/download/v1.7.9/Luma-Todo-Setup-1.7.9.exe)** · [下载 ZIP](https://github.com/kfanbelinda-commits/luma-todo/releases/download/v1.7.9/Luma-Todo-Setup-1.7.9.zip) · [查看该版本发布页](https://github.com/kfanbelinda-commits/luma-todo/releases/tag/v1.7.9)
+
+- 下载 EXE 后运行安装；若下载 ZIP，请先解压再运行其中的安装程序。
 - Windows 首次安装可能出现 SmartScreen 提示，因为当前安装包暂未使用代码签名证书。
 
 如需从源码自行构建，请参阅 [开发说明](./DEVELOPMENT.md)。
