@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 54 48" width="54" height="48" fill="none">
+    <!-- Cast shadow -->
+    <path d="M12 24h30l3 18H9l3-18Z" fill="rgba(38,33,28,0.20)" transform="translate(1.5 2.5)"/>
+    <!-- Silver wire handles -->
+    <path d="M21 22V9.5C21 5.8 18.2 3 15 3s-5.5 2.8-5.5 6.2c0 2.8 1.8 5.2 4.8 6.4L20 18" stroke="#595d62" stroke-width="2.3" stroke-linecap="round"/>
+    <path d="M21 22V9.5C21 5.8 18.2 3 15 3s-5.5 2.8-5.5 6.2c0 2.8 1.8 5.2 4.8 6.4L20 18" stroke="#cfd4dc" stroke-width="0.9" stroke-linecap="round"/>
+    <path d="M33 22V9.5C33 5.8 35.8 3 39 3s5.5 2.8 5.5 6.2c0 2.8-1.8 5.2-4.8 6.4L34 18" stroke="#595d62" stroke-width="2.3" stroke-linecap="round"/>
+    <path d="M33 22V9.5C33 5.8 35.8 3 39 3s5.5 2.8 5.5 6.2c0 2.8-1.8 5.2-4.8 6.4L34 18" stroke="#cfd4dc" stroke-width="0.9" stroke-linecap="round"/>
+    <!-- Matte black spring body -->
+    <path d="M13.5 21.5c0-1.2 1-2.2 2.2-2.2h22.6c1.2 0 2.2 1 2.2 2.2l3.2 17.2c.2 1.3-.8 2.5-2.1 2.5H12.4c-1.3 0-2.3-1.2-2.1-2.5l3.2-17.2Z" fill="#2b2927" stroke="#171514" stroke-width="1.6" stroke-linejoin="round"/>
+    <!-- Top rolled metal ridge & bottom lip -->
+    <path d="M14.5 22.8h25" stroke="#57534e" stroke-width="1.6" stroke-linecap="round"/>
+    <path d="M11.6 38.2h30.8" stroke="#47433e" stroke-width="1.8" stroke-linecap="round"/>
+  </svg>

@@ -2951,8 +2951,12 @@ trustedHandle('window:set-expanded', (_event, payload) => {
     const preferredHeight = expandedBounds?.height || Math.max(current.height, EXPANDED.height);
     height = Math.max(420, Math.min(preferredHeight, maxH));
   } else {
+    const gutter = payload?.compactGutter;
+    const compactGutter = Number.isFinite(gutter) && gutter >= 0 && gutter <= 100
+      ? gutter * currentZoom
+      : 13;
     const targetCompact = reportedTodoCssWidth > 0
-      ? Math.round(reportedTodoCssWidth * currentZoom + 13)
+      ? Math.round(reportedTodoCssWidth * currentZoom + compactGutter)
       : (compactBounds?.width || COMPACT.width);
     width = Math.max(330, Math.min(targetCompact, maxW));
     if (wasExpanded && current.width > width + 300) {

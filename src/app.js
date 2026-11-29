@@ -2318,6 +2318,12 @@ async function toggleExpanded(force) {
   const calendarPanel = $('#calendarPanel');
   const toggleButton = $('#dateSummary');
   const todoWidth = Math.round(document.querySelector('.todo-panel').getBoundingClientRect().width);
+  let compactGutter;
+  if (!nextExpanded && document.documentElement.matches('[data-theme="light"][data-palette="warm"]')) {
+    const shell = getComputedStyle(app);
+    compactGutter = parseFloat(shell.paddingLeft) + parseFloat(shell.paddingRight)
+      + parseFloat(shell.borderLeftWidth) + parseFloat(shell.borderRightWidth);
+  }
 
   calendarTransitioning = true;
   app.style.setProperty('--transition-todo-width', `${todoWidth}px`);
@@ -2332,7 +2338,7 @@ async function toggleExpanded(force) {
   try {
     // Paint the hidden transition state before resizing the transparent window.
     await new Promise((resolve) => requestAnimationFrame(resolve));
-    await window.luma?.setExpanded({ expanded: nextExpanded, todoWidth });
+    await window.luma?.setExpanded({ expanded: nextExpanded, todoWidth, compactGutter });
     expanded = nextExpanded;
     if (!expanded) {
       calendarDetailDate = null;
