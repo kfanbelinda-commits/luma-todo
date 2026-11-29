@@ -113,8 +113,7 @@ html[data-theme="light"][data-palette="paper"] :is(.calendar-header, .topbar) {
   background: rgba(var(--paper-frame-rgb), calc(var(--panel-opacity) * .72));
 }
 
-/* Warm = Looseleaf stationery notebook: celadon desk mat, cream paper tooth,
-   fountain-pen outlines, ruled agenda lines, butter-yellow marker & terracotta ink. */
+/* Warm stationery colors. Notebook materials are defined in warm-calibrated.css. */
 html[data-theme="light"][data-palette="warm"] {
   --panel-edge-rgb: 79, 71, 61;
   --luma-fg-1: #26221d;
@@ -146,14 +145,6 @@ html[data-theme="light"][data-palette="warm"] {
   --ll-today-circle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28' fill='none'%3E%3Cpath d='M14.6 2.7C21.1 2.5 25.6 6.8 25.3 13.7C25.1 20.6 20.3 25.4 13.6 25.2C6.9 25.0 2.5 20.5 2.8 13.8C3.0 7.5 7.9 3.1 15.8 3.3' stroke='%23d96b43' stroke-width='1.85' stroke-linecap='round'/%3E%3Cpath d='M12.2 3.4C18.8 2.9 24.5 7.4 24.6 14.3' stroke='%23d96b43' stroke-width='1.1' stroke-opacity='0.55' stroke-linecap='round'/%3E%3C/svg%3E");
 }
 
-html[data-theme="light"][data-palette="warm"] .app-shell {
-  padding: 6px;
-  border-radius: calc(var(--panel-radius) + 2px);
-  background-color: rgba(182, 201, 193, calc(var(--panel-opacity) * 0.90));
-  background-image: var(--ll-paper-grain);
-  border: 1px solid rgba(74, 88, 82, calc(0.28 * var(--panel-edge-presence)));
-}
-
 html[data-theme="light"][data-palette="warm"] .todo-panel,
 html[data-theme="light"][data-palette="warm"] .calendar-panel {
   background-color: rgba(251, 247, 237, calc(var(--panel-opacity) * 0.98));
@@ -161,10 +152,6 @@ html[data-theme="light"][data-palette="warm"] .calendar-panel {
   border: 1px solid rgba(92, 83, 71, 0.42);
   border-radius: 10px;
   box-shadow: 2px 2px 0 rgba(38, 34, 29, 0.10);
-}
-
-html[data-theme="light"][data-palette="warm"] .panel-splitter::before {
-  background: rgba(58, 68, 63, 0.42);
 }
 
 html[data-theme="light"][data-palette="warm"] :is(.topbar, .calendar-header) {
