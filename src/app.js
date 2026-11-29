@@ -1541,12 +1541,14 @@ function updateCalendarItemDialogMode() {
 
   $('#calendarTaskDateText').textContent = eventMode ? '开始日期' : '待办日期';
   $('#calendarTaskTimeText').textContent = eventMode ? '开始时间' : '时间';
-  const editingItem = editingCalendarEventId ? state.tasks.find((task) => task.id === editingCalendarEventId) : null;
-  $('#calendarItemTypeHint').textContent = eventMode
-    ? (editingItem?.icloudExternal
-      ? '来自 Apple 日历；保存后点击 Apple「同步」即可同步回 iPhone'
-      : '日程可设为全天，也可以设置开始和结束时间，并支持跨日期')
-    : '待办可以设置日期和具体时间，仍会保留在「我的待办」';
+  const typeHint = $('#calendarItemTypeHint');
+  if (typeHint) {
+    const editingItem = editingCalendarEventId ? state.tasks.find((task) => task.id === editingCalendarEventId) : null;
+    typeHint.textContent = eventMode && editingItem?.icloudExternal
+      ? '来自 Apple 日历；保存后自动同步回 iPhone'
+      : '';
+    typeHint.hidden = !typeHint.textContent;
+  }
   $('#deleteCalendarEventButton').hidden = !editingCalendarEventId;
   if (editingCalendarEventId) $('#deleteCalendarEventButton').textContent = '删除事项';
 }
@@ -3186,7 +3188,7 @@ function bindEvents() {
     });
     handle.addEventListener('pointercancel', () => window.luma?.resizeEnd());
   });
-  $('#addTask').addEventListener('click', addTask);
+  $('#addTask')?.addEventListener('click', addTask);
   $('#quickInput').addEventListener('keydown', (event) => { if (event.key === 'Enter') addTask(); });
   $('#dateSummary').addEventListener('click', () => toggleExpanded());
   $('#pinWindowButton').addEventListener('click', toggleAlwaysOnTop);

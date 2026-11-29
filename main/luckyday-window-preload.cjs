@@ -94,7 +94,21 @@ function installSubframeCalendarBridge() {
         if (!doc.getElementById('lumaCalMenuOverride')) {
           const style = doc.createElement('style');
           style.id = 'lumaCalMenuOverride';
-          style.textContent = '.cal-menu .cal-options { display: none !important; } .cal-menu[open] summary { background: #F1E9D8 !important; color: #7A561D !important; }';
+          style.textContent = [
+            'html, body { font-variant-numeric: tabular-nums; }',
+            '.cal-menu .cal-options { display: none !important; }',
+            '.cal-menu summary { width: 28px !important; height: 28px !important; border-radius: 8px !important; transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease !important; }',
+            '.cal-menu[open] summary { background: #F1E9D8 !important; color: #7A561D !important; }',
+            '.card, .sg, .detail, body.embed .sec, body.embed .mo-sec, body.embed .note, body.embed .empty, .embed .card { border-radius: 12px !important; }',
+            '.card-label .dot, .card-title::before, .embed h2::before { display: none !important; content: none !important; }',
+            '.sw { border-radius: 8px !important; padding: 3px !important; }',
+            '.sw button { border-radius: 6px !important; font-weight: 600 !important; transition: background-color 150ms ease, color 150ms ease !important; }',
+            '.tbtn, .collapse-btn, .tongshu-btn, .panel-toggle, .embed .tab, .inp, .sel, .isel, input, select, button { border-radius: 8px !important; }',
+            '.badge, .eight-type, .profile-chip, .rank-meta .star-mark, .tag { border-radius: 5px !important; }',
+            'h1, h2, .card-title, .card-label span, .panel-title, .date-title, .rank-title, .mc-name, .sg-nm, .det-hd, .det-lv, .det-val, .ht-title, .ht-time, .ht-what, .mo-hd, .ent .date, .pillar-col .stem, .pillar-col .branch, .query-btn, button, label, th, td:first-child, th:first-child, .pcard-jianri span { font-weight: 600 !important; }',
+            '#searchResult button { border-radius: 8px !important; font-weight: 600 !important; }',
+            '#searchResult [style*="border-radius:999px"] { border-radius: 6px !important; font-weight: 600 !important; }',
+          ].join('\n');
           (doc.head || doc.documentElement).appendChild(style);
         }
         doc.querySelectorAll('details.cal-menu > summary').forEach((s) => {

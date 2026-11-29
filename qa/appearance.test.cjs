@@ -108,3 +108,37 @@ test('completed-count toggles align vertically across digit lengths and Jianchu 
     assert.match(html, />成<\/span>/);
   });
 });
+
+test('Unslop UI refinements remove decorative clutter and preserve LuckyDay header/tab constraints', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const root = path.resolve(__dirname, '..');
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const graphiteCss = fs.readFileSync(path.join(root, 'src/theme-graphite.css'), 'utf8');
+  const extWindowCjs = fs.readFileSync(path.join(root, 'main/private-extension-window.cjs'), 'utf8');
+  const preloadCjs = fs.readFileSync(path.join(root, 'main/luckyday-window-preload.cjs'), 'utf8');
+
+  assert.equal(html.includes('class="spark"'), false);
+  assert.equal(html.includes('id="addTask"'), false);
+  assert.equal(html.includes('class="eyebrow"'), false);
+  assert.equal(html.includes('class="experimental-badge"'), false);
+  assert.equal(html.includes('id="calendarItemTypeHint"'), false);
+  assert.match(html, /<div class="modal-title"><h3>偏好设置<\/h3>/);
+  assert.match(graphiteCss, /\.new-project-button\s*\{[\s\S]*?display:\s*inline-flex;[\s\S]*?width:\s*auto;[\s\S]*?border-radius:\s*8px;/);
+  assert.match(extWindowCjs, /\.hd > h1, \.hd > p \{ display: none !important; \}/);
+  assert.match(extWindowCjs, /\.hd \.tabs \{[\s\S]*?border-radius: 10px !important;/);
+  assert.match(extWindowCjs, /\.card, \.calendar \{ border-radius: 12px !important; \}/);
+  assert.match(preloadCjs, /\.cal-menu summary \{[\s\S]*?border-radius: 8px !important;/);
+
+  const luckyIndexHtml = path.resolve(root, '../luckyday-luma/web/index.html');
+  if (fs.existsSync(luckyIndexHtml)) {
+    const luckyHtml = fs.readFileSync(luckyIndexHtml, 'utf8');
+    assert.match(luckyHtml, /id="tabHome"[^>]*>今日tips<\/button>/);
+  }
+
+  const palettesCss = fs.readFileSync(path.join(root, 'src/palettes.css'), 'utf8');
+  assert.match(palettesCss, /--ll-marker:\s*#f3df7d/);
+  assert.match(palettesCss, /--ll-today-circle:\s*url\("data:image\/svg\+xml/);
+  assert.match(palettesCss, /html\[data-theme="light"\]\[data-palette="warm"\]\s+\.calendar-panel\s+\.today\s+\.day-number\s*\{[\s\S]*?var\(--ll-today-circle\)/);
+});
+
