@@ -25,9 +25,23 @@ test('marks makeup weekdays as 调休上班', () => {
   assert.equal(sandbox.cnHolidayDetailLabel(sandbox.getCnHolidayMark('2026-01-04')), '元旦 · 调休上班');
 });
 
+test('marks official 2027 rest days and makeup weekdays', () => {
+  assert.deepEqual(markOf('2027-01-01'), { type: 'off', name: '元旦' });
+  assert.deepEqual(markOf('2027-02-05'), { type: 'off', name: '春节' });
+  assert.deepEqual(markOf('2027-02-13'), { type: 'off', name: '春节' });
+  assert.deepEqual(markOf('2027-06-09'), { type: 'off', name: '端午' });
+  assert.deepEqual(markOf('2027-09-15'), { type: 'off', name: '中秋' });
+  assert.deepEqual(markOf('2027-10-01'), { type: 'off', name: '国庆节' });
+  assert.deepEqual(markOf('2027-01-31'), { type: 'work', name: '春节' });
+  assert.deepEqual(markOf('2027-02-14'), { type: 'work', name: '春节' });
+  assert.deepEqual(markOf('2027-05-08'), { type: 'work', name: '劳动节' });
+  assert.deepEqual(markOf('2027-09-26'), { type: 'work', name: '国庆节' });
+  assert.deepEqual(markOf('2027-10-09'), { type: 'work', name: '国庆节' });
+});
+
 test('leaves ordinary days unmarked', () => {
   assert.equal(sandbox.getCnHolidayMark('2026-09-07'), null);
-  assert.equal(sandbox.getCnHolidayMark('2027-01-01'), null);
+  assert.equal(sandbox.getCnHolidayMark('2028-01-01'), null);
   assert.equal(sandbox.getCnHolidayMark(''), null);
 });
 

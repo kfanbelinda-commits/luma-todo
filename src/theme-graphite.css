@@ -4015,6 +4015,17 @@ html[data-theme="light"] .settings-modal .reminders-bridge-logo {
   font-size: 10.5px !important;
   line-height: 15px !important;
 }
+.sync-note-main,
+.sync-note-warn {
+  display: block;
+}
+.sync-note-warn {
+  margin-top: 2px;
+  color: #f09a82;
+}
+html[data-theme="light"] .sync-note-warn {
+  color: #b8442a;
+}
 
 .apple-sync-card {
   padding: 0 9px 7px;

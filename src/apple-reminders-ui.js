@@ -125,15 +125,30 @@ async function runReminderSync(manual = false) {
       await persist({ scheduleReminders: false });
       render();
     }
-    const { uploaded, downloaded, removed, conflicts, failed, recurring } = result.summary;
+    const { uploaded = 0, downloaded = 0, removed = 0, conflicts = 0, failed = 0, recurring = 0 } = result.summary || {};
     const changes = uploaded + downloaded + removed;
     if (manual || changes || conflicts || failed || recurring) {
-      reminderStatusText(
-        '已同步 · 上传 ' + uploaded + ' · 下载 ' + downloaded + ' · 删除 ' + removed
-        + (conflicts ? ' · 待核对 ' + conflicts : '')
-        + (failed ? ' · 失败 ' + failed : '')
-        + (recurring ? ' · 跳过重复事项 ' + recurring : '')
-      );
+      const parts = [];
+      if (uploaded) parts.push('上传 ' + uploaded);
+      if (downloaded) parts.push('下载 ' + downloaded);
+      if (removed) parts.push('删除 ' + removed);
+      const mainLine = parts.length ? '已同步 · ' + parts.join(' · ') : '已是最新';
+      const warnParts = [];
+      if (conflicts) warnParts.push('待核对 ' + conflicts);
+      if (failed) warnParts.push('失败 ' + failed);
+      if (recurring) warnParts.push('跳过重复事项 ' + recurring);
+      const host = $('#remindersStatus');
+      if (warnParts.length && typeof document !== 'undefined' && typeof document.createElement === 'function' && typeof host.replaceChildren === 'function') {
+        const mainSpan = document.createElement('span');
+        mainSpan.className = 'sync-note-main';
+        mainSpan.textContent = mainLine;
+        const warnSpan = document.createElement('span');
+        warnSpan.className = 'sync-note-warn';
+        warnSpan.textContent = warnParts.join(' · ');
+        host.replaceChildren(mainSpan, warnSpan);
+      } else {
+        reminderStatusText(warnParts.length ? mainLine + ' · ' + warnParts.join(' · ') : mainLine);
+      }
     } else {
       reminderStatusText('');
     }

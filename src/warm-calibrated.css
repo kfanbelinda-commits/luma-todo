@@ -586,11 +586,19 @@ html[data-theme="light"][data-palette="warm"] .day-event.calendar-event-item:foc
 }
 html[data-theme="light"][data-palette="warm"] .day-event.calendar-todo-item {
   border: 0 !important;
-  background: transparent !important;
+  border-left: 2.5px solid var(--event-color, #94826c) !important;
+  border-radius: 2px !important;
+  background: color-mix(in srgb, var(--event-color, #94826c) 11%, transparent) !important;
   color: #362e26 !important;
-  padding-left: 2px !important;
+  padding: 1px 4px 1px 5px !important;
+}
+html[data-theme="light"][data-palette="warm"] .day-event.calendar-todo-item:hover,
+html[data-theme="light"][data-palette="warm"] .day-event.calendar-todo-item:focus-visible {
+  background: color-mix(in srgb, var(--event-color, #94826c) 18%, transparent) !important;
 }
 html[data-theme="light"][data-palette="warm"] .day-event.calendar-todo-item.completed-calendar-event {
+  border-left-color: color-mix(in srgb, var(--event-color, #94826c) 45%, transparent) !important;
+  background: color-mix(in srgb, var(--event-color, #94826c) 5%, transparent) !important;
   color: #827666 !important;
   text-decoration-color: rgba(110, 98, 84, 0.45) !important;
 }

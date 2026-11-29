@@ -325,14 +325,18 @@
       }
     });
 
-    document.querySelectorAll('#projectDialog, #settingsDialog').forEach((dlg) => {
-      if (!dlg.querySelector(':scope > .ll-prop-modal-sparkles-r')) {
-        dlg.append(
-          mkProp('ll-prop-modal-binder'),
-          mkProp('ll-boil ll-prop-modal-sparkles-r')
-        );
-      }
-    });
+    const projectDlg = document.getElementById('projectDialog');
+    if (projectDlg && !projectDlg.querySelector(':scope > .ll-prop-modal-sparkles-r')) {
+      projectDlg.append(
+        mkProp('ll-prop-modal-binder'),
+        mkProp('ll-boil ll-prop-modal-sparkles-r')
+      );
+    }
+
+    const settingsDlg = document.getElementById('settingsDialog');
+    if (settingsDlg && !settingsDlg.querySelector(':scope > .ll-prop-modal-sparkles-r')) {
+      settingsDlg.append(mkProp('ll-boil ll-prop-modal-sparkles-r'));
+    }
   }
 
   function renderElement(el) {

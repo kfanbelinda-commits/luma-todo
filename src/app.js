@@ -3086,16 +3086,39 @@ async function syncIcloud({ manual = true } = {}) {
     await persist({ scheduleIcloud: false });
     render();
     const summary = result.summary || {};
-    const unreadableNote = summary.unreadable ? '；Apple 暂无法读取 ' + summary.unreadable + ' 项（已跳过）' : '';
-    const calendarCountNote = summary.syncedCalendars > 1 ? `（共读取 ${summary.syncedCalendars} 个日历）` : '';
+    const calendarCountNote = summary.syncedCalendars > 1 ? `（${summary.syncedCalendars} 个日历）` : '';
     const macEnv = typeof isMac !== 'undefined' && isMac;
-    const mirrorTail = macEnv ? '' : `，待办镜像 ${summary.mirroredTodos || 0} 项`;
-    const changedCount = (summary.downloaded || 0) + (summary.deleted || 0) + (summary.remoteDeleted || 0) + (summary.created || 0) + (summary.updated || 0);
+    const mirrorTail = !macEnv && summary.mirroredTodos ? ` · 待办镜像 ${summary.mirroredTodos} 项` : '';
+    const downloaded = summary.downloaded || 0;
+    const uploaded = (summary.created || 0) + (summary.updated || 0);
+    const deleted = summary.deleted || 0;
+    const remoteDeleted = summary.remoteDeleted || 0;
+    const changedCount = downloaded + uploaded + deleted + remoteDeleted;
     if (manual || changedCount || summary.failed || summary.conflicts) {
-      $('#icloudNote').textContent =
-        '同步完成' + calendarCountNote + '：从 iCloud 下载 ' + (summary.downloaded || 0) + ' 项、本地移除 ' + (summary.deleted || 0)
-        + ' 项；远端删除 ' + (summary.remoteDeleted || 0) + ' 项；上传新增 ' + (summary.created || 0) + '、更新 ' + (summary.updated || 0)
-        + '；失败 ' + (summary.failed || 0) + ' 项；冲突 ' + (summary.conflicts || 0) + ' 项' + unreadableNote + '。当前日程 ' + (summary.syncedEvents || 0) + ' 项' + mirrorTail + '。';
+      const changeParts = [];
+      if (downloaded) changeParts.push(`下载 ${downloaded}`);
+      if (uploaded) changeParts.push(`上传 ${uploaded}`);
+      if (deleted) changeParts.push(`本地移除 ${deleted}`);
+      if (remoteDeleted) changeParts.push(`远端删除 ${remoteDeleted}`);
+      const mainLine = changeParts.length
+        ? `已同步${calendarCountNote} · ${changeParts.join(' · ')} · 共 ${summary.syncedEvents || 0} 项${mirrorTail}`
+        : `已是最新${calendarCountNote} · 共 ${summary.syncedEvents || 0} 项${mirrorTail}`;
+      const warnParts = [];
+      if (summary.conflicts) warnParts.push(`冲突 ${summary.conflicts} 项待处理`);
+      if (summary.failed) warnParts.push(`失败 ${summary.failed} 项`);
+      if (summary.unreadable) warnParts.push(`跳过 ${summary.unreadable} 项（Apple 暂无法读取）`);
+      const noteEl = $('#icloudNote');
+      if (warnParts.length && typeof document !== 'undefined' && typeof document.createElement === 'function' && typeof noteEl.replaceChildren === 'function') {
+        const mainSpan = document.createElement('span');
+        mainSpan.className = 'sync-note-main';
+        mainSpan.textContent = mainLine;
+        const warnSpan = document.createElement('span');
+        warnSpan.className = 'sync-note-warn';
+        warnSpan.textContent = warnParts.join(' · ');
+        noteEl.replaceChildren(mainSpan, warnSpan);
+      } else {
+        noteEl.textContent = warnParts.length ? `${mainLine}\n${warnParts.join(' · ')}` : mainLine;
+      }
     }
     await window.LumaExtensions?.refreshSettings?.(result.extensions || {});
   } catch (error) {
