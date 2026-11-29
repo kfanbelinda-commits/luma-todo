@@ -615,34 +615,37 @@ html[data-theme="light"][data-palette="warm"] .calendar-panel .calendar-day:focu
 }
 
 html[data-theme="light"][data-palette="warm"] .calendar-panel .day-heading {
-  position: relative;
-  justify-content: center !important;
-  min-height: 33px !important;
+  justify-content: flex-start;
+  gap: 1px;
+  margin-right: -3px;
 }
 html[data-theme="light"][data-palette="warm"] .calendar-panel .day-heading .day-fest {
-  position: absolute;
-  left: 0;
-  top: 7px;
-  max-width: 28px;
   font-size: 9.5px;
+  text-overflow: ellipsis;
 }
 html[data-theme="light"][data-palette="warm"] .calendar-panel .day-heading .day-heading-marks {
-  position: absolute;
-  right: 0;
-  top: 4px;
-  margin-left: 0 !important;
+  min-width: 0;
+  max-width: calc(100% - 26px);
+  flex-shrink: 0;
+  gap: 2px;
+  overflow: hidden;
+}
+html[data-theme="light"][data-palette="warm"] .calendar-panel .day-heading .day-holiday {
+  width: 14px;
+  height: 14px;
+  font-size: 9px;
 }
 html[data-theme="light"][data-palette="warm"] .calendar-panel .day-number {
   position: relative;
   z-index: 2;
-  align-self: center !important;
+  align-self: flex-start;
   display: inline-grid !important;
   place-items: center !important;
-  width: 30px !important;
-  min-width: 30px !important;
+  width: 25px !important;
+  min-width: 25px !important;
   max-width: none !important;
-  height: 30px !important;
-  margin: 0 auto !important;
+  height: 33px !important;
+  margin: 0 !important;
   padding: 0 2px !important;
   font-family: var(--ll-hand-font) !important;
   font-size: 17.5px !important;
@@ -680,10 +683,8 @@ html[data-theme="light"][data-palette="warm"] .calendar-panel .calendar-day.mute
   background-image: url("warm-assets/ll-cal-hatch-3.svg");
 }
 html[data-theme="light"][data-palette="warm"] .calendar-panel .calendar-day.muted .day-number {
-  align-self: center !important;
   width: auto !important;
-  min-width: 32px !important;
-  max-width: none !important;
+  padding-inline: 0 !important;
   font-size: 14.5px !important;
   font-weight: 400 !important;
   color: #847a6d !important;
@@ -712,11 +713,8 @@ html[data-theme="light"][data-palette="warm"] .calendar-panel .calendar-day.toda
 /* Selected date = thick terracotta marker brush loop + circular peach wash */
 html[data-theme="light"][data-palette="warm"] .calendar-panel .calendar-day.selected-date .day-number,
 html[data-theme="light"][data-palette="warm"] .calendar-panel:not(:has(.calendar-day.selected-date)) .calendar-day.today .day-number {
-  width: 33px !important;
-  min-width: 33px !important;
-  height: 33px !important;
   color: #241e18 !important;
-  background: transparent url("warm-assets/ll-selected-ring-0.svg") center / 33px 33px no-repeat !important;
+  background: transparent url("warm-assets/ll-selected-ring-0.svg") center / 26px 26px no-repeat !important;
 }
 html[data-theme="light"][data-palette="warm"] .calendar-panel .calendar-day.selected-date:nth-child(4n + 2) .day-number {
   background-image: url("warm-assets/ll-selected-ring-1.svg") !important;
