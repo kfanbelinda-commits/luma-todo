@@ -103,8 +103,12 @@ html[data-theme="light"][data-palette="paper"] {
   --paper-frame-rgb: 241, 241, 239;
 }
 
-html[data-theme="light"][data-palette="paper"] .app-shell {
+/* Paper and Warm share the same window and panel geometry. */
+html[data-theme="light"]:is([data-palette="paper"], [data-palette="warm"]) .app-shell {
   padding: 6px;
+}
+
+html[data-theme="light"][data-palette="paper"] .app-shell {
   border-radius: calc(var(--panel-radius) + 4px);
   background: rgba(var(--paper-frame-rgb), var(--panel-opacity));
 }
@@ -155,13 +159,12 @@ html[data-theme="light"][data-palette="warm"] .calendar-panel {
 }
 
 html[data-theme="light"][data-palette="warm"] :is(.topbar, .calendar-header) {
-  border-bottom: 1.5px solid rgba(79, 71, 61, 0.24);
   background: rgba(251, 247, 237, 0.55);
 }
 
 /* Pen-outlined paper buttons & inputs */
 html[data-theme="light"][data-palette="warm"] :is(.date-summary, .icon-button, .soft-button, .secondary-button, .calendar-panel .month-controls .soft-button, .calendar-detail-add) {
-  border: 1px solid #5c5347;
+  border-color: #5c5347;
   border-radius: 5px;
   background: #fdfbf5;
   color: #26221d;
@@ -253,14 +256,9 @@ html[data-theme="light"][data-palette="warm"] .task-item.completed .task-title {
 
 /* Looseleaf Calendar Planner card, ruled grid & hand-circled Today */
 html[data-theme="light"][data-palette="warm"] .calendar-panel .weekdays {
-  margin: 6px 12px 4px;
-  padding-bottom: 5px;
-  border-bottom: 1.5px solid #4f473d;
   color: #5c5347;
 }
 html[data-theme="light"][data-palette="warm"] .calendar-panel .calendar-grid {
-  margin: 0 12px 10px;
-  border: 1px solid #b8ad99;
   border-radius: 6px;
   background: rgba(253, 251, 245, 0.82);
   box-shadow: 2px 2px 0 rgba(38, 34, 29, 0.08);
@@ -355,7 +353,7 @@ html[data-theme="light"][data-palette="warm"] .project-quick-input::placeholder 
 html[data-theme="light"][data-palette="warm"] :is(.popover, .modal, .settings-modal, .calendar-detail, .calendar-panel .calendar-detail, .task-menu, .time-picker) {
   background-color: #fbf7ed;
   background-image: var(--ll-paper-grain);
-  border: 1px solid #5c5347;
+  border-color: #5c5347;
   border-radius: 8px;
   color: #26221d;
   box-shadow:
@@ -365,11 +363,6 @@ html[data-theme="light"][data-palette="warm"] :is(.popover, .modal, .settings-mo
 }
 html[data-theme="light"][data-palette="warm"] :is(.calendar-detail-header, .calendar-panel .calendar-detail-header) {
   background: #fbf7ed;
-  border-bottom: 1.5px solid #4f473d;
-}
-html[data-theme="light"][data-palette="warm"] .modal-title {
-  padding-bottom: 8px;
-  border-bottom: 1.5px solid rgba(79, 71, 61, 0.32);
 }
 html[data-theme="light"][data-palette="warm"] :is(.calendar-detail-schedule, .calendar-detail-todo-row) {
   border-radius: 4px;

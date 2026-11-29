@@ -310,12 +310,25 @@
         );
       }
       const scroll = todo.querySelector('.task-scroll');
-      if (scroll && !scroll.querySelector(':scope > .ll-notepad-filler')) {
+      const groups = document.getElementById('projectGroups');
+      const addProject = document.getElementById('newProjectButton');
+      if (scroll && groups && addProject && !todo.querySelector(':scope > .ll-notepad-filler')) {
         const filler = document.createElement('div');
         filler.className = 'll-prop ll-notepad-filler';
         filler.setAttribute('aria-hidden', 'true');
         filler.append(mkProp('ll-boil ll-prop-todo-stubby'), mkProp('ll-boil ll-prop-garden'));
-        scroll.appendChild(filler);
+        todo.appendChild(filler);
+        const positionFiller = () => {
+          const panel = todo.getBoundingClientRect();
+          const listEnd = addProject.getBoundingClientRect().bottom;
+          const start = listEnd - panel.top + 8;
+          filler.hidden = panel.height - start < 68;
+          filler.style.setProperty('--ll-notepad-start', `${start}px`);
+        };
+        const notepadObserver = new ResizeObserver(positionFiller);
+        [todo, groups, addProject].forEach(element => notepadObserver.observe(element));
+        scroll.addEventListener('scroll', positionFiller, { passive: true });
+        positionFiller();
       }
     }
 
