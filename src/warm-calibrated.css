@@ -39,7 +39,8 @@ html[data-theme="light"][data-palette="warm"] {
   --action-border: #3b3228;
   --action-focus-ring: rgba(184, 98, 62, 0.34);
   --ll-hand-font: "LooseleafDigits", "PingFang SC", -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
-  --ll-notepad-rule: 1px solid rgba(196, 179, 152, 0.54);
+  --ll-rule-color: rgba(196, 179, 152, 0.54);
+  --ll-notepad-rule: 1px solid var(--ll-rule-color);
   --ll-margin-rule: rgba(177, 97, 74, 0.24);
   --ll-event-height: 20px;
   --ll-control-line: #94826c;
@@ -59,11 +60,8 @@ html[data-theme="light"][data-palette="warm"] .ll-prop {
 
 /* Cloth cover, paper edges, and the seam where the pages meet. */
 html[data-theme="light"][data-palette="warm"] .app-shell {
-  --panel-gap: 16px;
-  column-gap: 0;
   position: relative;
   isolation: isolate;
-  padding: 26px 26px 22px 20px !important;
   border-radius: 14px !important;
   background-color: rgba(190, 159, 125, var(--panel-opacity)) !important;
   background-image:
@@ -71,13 +69,7 @@ html[data-theme="light"][data-palette="warm"] .app-shell {
     repeating-linear-gradient(90deg, rgba(255, 248, 232, 0.08) 0 1px, transparent 1px 3px),
     var(--ll-warm-linen) !important;
   background-size: 100% 100%, 100% 100%, 96px 96px !important;
-  border: 1px solid rgba(119, 88, 60, calc(0.56 * var(--panel-edge-presence))) !important;
-  box-shadow: inset 0 0 0 3px rgba(255, 238, 210, calc(0.22 * var(--panel-edge-presence)));
-}
-
-html[data-theme="light"][data-palette="warm"] .app-shell.expanded:not(.calendar-transition) {
-  grid-template-columns: minmax(0, 1fr) var(--panel-gap)
-    clamp(282px, var(--todo-column-width, 390px), calc(100% - 440px - var(--panel-gap)));
+  box-shadow: inset 0 0 0 1px rgba(119, 88, 60, calc(0.56 * var(--panel-edge-presence)));
 }
 
 /* Subtle Desk Coffee Ring peeking behind bottom-left of calendar sheet */
@@ -101,8 +93,8 @@ html[data-theme="light"][data-palette="warm"] .panel-splitter {
 html[data-theme="light"][data-palette="warm"] .panel-splitter::after {
   content: "";
   position: absolute;
-  inset: 30px 2px;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='56' viewBox='0 0 12 56'%3E%3Cpath d='M2 28.5 10 27.5' stroke='%237f644b' stroke-width='1.6' stroke-linecap='round'/%3E%3Cpath d='M3 28 9 27.25' stroke='%23ecd1a9' stroke-width='1' stroke-linecap='round'/%3E%3C/svg%3E") center top / 12px 56px repeat-y;
+  inset: 30px 0;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='56' viewBox='0 0 12 56'%3E%3Cpath d='M2 28.5 10 27.5' stroke='%237f644b' stroke-width='1.6' stroke-linecap='round'/%3E%3Cpath d='M3 28 9 27.25' stroke='%23ecd1a9' stroke-width='1' stroke-linecap='round'/%3E%3C/svg%3E") center top / 8px 56px repeat-y;
   pointer-events: none;
 }
 html[data-theme="light"][data-palette="warm"] .panel-splitter::before {
@@ -118,7 +110,7 @@ html[data-theme="light"][data-palette="warm"] .calendar-panel,
 html[data-theme="light"][data-palette="warm"] .todo-panel {
   position: relative;
   overflow: visible !important;
-  border: 0 !important;
+  border-color: transparent !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
@@ -172,54 +164,54 @@ html[data-theme="light"][data-palette="warm"] .ll-boil {
   pointer-events: none;
 }
 
-/* Calendar Top-Left Corner: Diagonal translucent masking tape (-32deg) */
+/* Calendar corner tape */
 html[data-theme="light"][data-palette="warm"] .ll-prop-cal-tape {
   position: absolute;
-  top: -9px;
-  left: -20px;
-  width: 84px;
-  height: 26px;
+  top: -5px;
+  left: 36px;
+  width: 58px;
+  height: 14px;
   background: url("warm-assets/ll-tape-corner.svg") center / 100% 100% no-repeat;
-  transform: rotate(-32deg);
+  transform: rotate(-12deg);
   pointer-events: none;
   z-index: 9;
 }
 
 /* Calendar Bottom-Left Outer Corner: 3-frame Boil Stubby the Pencil Mascot */
 html[data-theme="light"][data-palette="warm"] .ll-prop-cal-stubby {
-  --ll-w: 54px;
-  --ll-h: 54px;
+  --ll-w: 23px;
+  --ll-h: 23px;
   position: absolute;
-  bottom: -14px;
-  left: -14px;
+  bottom: 0;
+  left: 0;
   background-image: url("warm-assets/ll-boil-stubby.svg");
   transform: rotate(-5deg);
   filter: drop-shadow(0 3px 5px rgba(52, 38, 24, 0.20));
   animation-delay: -0.17s;
-  z-index: 9;
+  opacity: 0.7;
 }
 
 /* Calendar Bottom-Right Corner: 3-frame Boil Acorn-Pair die-cut sticker */
 html[data-theme="light"][data-palette="warm"] .ll-prop-cal-acorns {
-  --ll-w: 44px;
-  --ll-h: 44px;
+  --ll-w: 22px;
+  --ll-h: 22px;
   position: absolute;
-  bottom: -11px;
-  right: 12px;
+  bottom: 0;
+  right: 1px;
   background-image: url("warm-assets/ll-boil-acorns.svg");
   transform: rotate(6deg);
   filter: drop-shadow(0 2.5px 4px rgba(52, 38, 24, 0.18));
   animation-delay: -0.34s;
-  z-index: 9;
+  opacity: 0.7;
 }
 
 /* Todo Outer Top-Right Corner: 3-frame Boil Sun Margin Doodle */
 html[data-theme="light"][data-palette="warm"] .ll-prop-todo-sun {
-  --ll-w: 44px;
-  --ll-h: 44px;
+  --ll-w: 18px;
+  --ll-h: 18px;
   position: absolute;
-  top: -19px;
-  right: -13px;
+  top: -5px;
+  right: 7px;
   background-image: url("warm-assets/ll-boil-sun.svg");
   transform: rotate(8deg);
   filter: drop-shadow(0 1.5px 2px rgba(52, 38, 24, 0.12));
@@ -235,12 +227,12 @@ html[data-theme="light"][data-palette="warm"] .ll-prop-todo-stubby {
 html[data-theme="light"][data-palette="warm"] .app-shell:not(.expanded) .ll-prop-todo-tape {
   display: block;
   position: absolute;
-  top: -9px;
-  left: -19px;
-  width: 82px;
-  height: 25px;
+  top: -5px;
+  left: 36px;
+  width: 58px;
+  height: 14px;
   background: url("warm-assets/ll-tape-corner.svg") center / 100% 100% no-repeat;
-  transform: rotate(-31deg);
+  transform: rotate(-12deg);
   pointer-events: none;
   z-index: 9;
 }
@@ -261,9 +253,9 @@ html[data-theme="light"][data-palette="warm"] .app-shell:not(.expanded) .ll-prop
 /* Right Edge Folded Cloth Bookmark Ribbon */
 html[data-theme="light"][data-palette="warm"] .ll-prop-ribbon {
   position: absolute;
-  right: -18px;
+  right: -5px;
   top: 44%;
-  width: 22px;
+  width: 14px;
   height: 50px;
   background: url("warm-assets/ll-ribbon-tab-warm.svg") center / contain no-repeat;
   pointer-events: none;
@@ -271,57 +263,24 @@ html[data-theme="light"][data-palette="warm"] .ll-prop-ribbon {
 }
 
 /* Panel headers */
-html[data-theme="light"][data-palette="warm"] .calendar-header {
-  display: flex !important;
-  flex-wrap: nowrap !important;
-  align-items: center !important;
-  justify-content: space-between !important;
-  gap: 10px !important;
-  padding: 15px 18px 8px !important;
-  border-bottom: 0 !important;
-  background: transparent !important;
-}
 html[data-theme="light"][data-palette="warm"] #monthTitle {
-  display: inline-flex;
-  align-items: center;
-  white-space: nowrap;
-  font-family: var(--ll-hand-font) !important;
-  font-size: 22px !important;
-  font-weight: 500 !important;
   color: #28221c !important;
-  letter-spacing: 0.01em !important;
-  font-synthesis: none;
-}
-html[data-theme="light"][data-palette="warm"] #monthTitle::after {
-  content: none !important;
-  display: none !important;
 }
 html[data-theme="light"][data-palette="warm"] .month-lunar {
-  font-family: var(--ll-hand-font) !important;
   color: #7d7466 !important;
-  font-size: 11px !important;
-  margin-top: 2px !important;
-  white-space: nowrap;
 }
 
 html[data-theme="light"][data-palette="warm"] .topbar {
-  padding: 16px 14px 11px !important;
   background: transparent !important;
-  border-bottom: 1.5px solid #cf6e58 !important;
+  box-shadow: inset 0 -1px #d7b5a2;
 }
 html[data-theme="light"][data-palette="warm"] .brand h1 {
-  font-size: 18.5px !important;
-  font-weight: 650 !important;
   color: #28221c !important;
-}
-html[data-theme="light"][data-palette="warm"] .date-summary {
-  font-family: var(--ll-hand-font) !important;
-  font-size: 12px !important;
 }
 
 /* Hand drawn buttons and inputs */
 html[data-theme="light"][data-palette="warm"] :is(.date-summary, .topbar .icon-button, .month-controls .icon-button, .month-controls .soft-button, .calendar-view-switch, .primary-button, .secondary-button, .soft-button, .danger-button, .new-project-button, .calendar-detail-add) {
-  border: 0 !important;
+  border-color: transparent !important;
   border-radius: 4px !important;
   background-color: transparent !important;
   background-image: var(--ll-btn-bg, none) !important;
@@ -330,12 +289,9 @@ html[data-theme="light"][data-palette="warm"] :is(.date-summary, .topbar .icon-b
   background-repeat: no-repeat !important;
   box-shadow: none !important;
   color: #28221c !important;
-  font-weight: 560;
-  transition: transform 90ms ease-out !important;
 }
 html[data-theme="light"][data-palette="warm"] :is(.month-controls .icon-button, .month-controls .soft-button) {
   color: #3f372e !important;
-  font-weight: 500 !important;
 }
 html[data-theme="light"][data-palette="warm"] .danger-button {
   color: #fffaf4 !important;
@@ -344,27 +300,17 @@ html[data-theme="light"][data-palette="warm"] :is(.date-summary, .topbar .icon-b
   background-color: transparent !important;
   background-image: var(--ll-btn-bg-hover, var(--ll-btn-bg, none)) !important;
   box-shadow: none !important;
-  transform: translateY(-0.5px);
-}
-html[data-theme="light"][data-palette="warm"] :is(.date-summary, .topbar .icon-button, .month-controls .icon-button, .month-controls .soft-button, .primary-button, .secondary-button, .soft-button, .danger-button, .new-project-button, .calendar-detail-add):active {
-  transform: translate(0.8px, 1.2px) !important;
 }
 html[data-theme="light"][data-palette="warm"] :is(.calendar-view-button[aria-pressed="true"], .calendar-editor-body .calendar-mode-button.active) {
   background: #f6e27f !important;
   color: #241e18 !important;
   border-radius: 3px !important;
-  font-weight: 650;
 }
 
 /* Sketched pencil-and-slip inputs */
-html[data-theme="light"][data-palette="warm"] .quick-entry {
-  padding: 10px 14px 8px !important;
-  background: transparent !important;
-  border-bottom: var(--ll-notepad-rule) !important;
-}
 html[data-theme="light"][data-palette="warm"] .quick-input-wrap,
 html[data-theme="light"][data-palette="warm"] :is(.modal label > input, .modal textarea, .modal:not(.settings-modal) select, .calendar-editor-body input, .calendar-editor-body select, .calendar-editor-body textarea, .project-quick-input) {
-  border: 0 !important;
+  border-color: transparent !important;
   border-radius: 3px !important;
   background-color: transparent !important;
   background-image: var(--ll-field-svg, none) !important;
@@ -379,109 +325,46 @@ html[data-theme="light"][data-palette="warm"] :is(.modal label > input, .modal t
 
 /* Ruled task rows and blank space below the list */
 html[data-theme="light"][data-palette="warm"] .todo-panel .task-scroll {
-  display: flex !important;
-  flex-direction: column !important;
-  padding: 0 !important;
-  min-height: 0;
   background-image: linear-gradient(var(--ll-margin-rule), var(--ll-margin-rule)) !important;
   background-position: 11px 0;
   background-repeat: no-repeat;
   background-size: 1px 100%;
 }
-html[data-theme="light"][data-palette="warm"] .todo-panel #projectGroups {
-  padding: 0 !important;
-  flex: 0 0 auto;
-}
-html[data-theme="light"][data-palette="warm"] .todo-panel .project-group,
-html[data-theme="light"][data-palette="warm"] .todo-panel .project-group + .project-group {
-  margin: 0 !important;
-  padding: 0 !important;
-}
-html[data-theme="light"][data-palette="warm"] .todo-panel .project-header {
-  min-height: 38px !important;
-  margin: 0 !important;
-  padding: 6px 12px 5px 16px !important;
-  border-bottom: var(--ll-notepad-rule) !important;
-}
 html[data-theme="light"][data-palette="warm"] .project-group .project-color-dot {
-  width: 8px !important;
-  height: 8px !important;
-  flex: 0 0 8px !important;
   border-radius: 50% !important;
   background: var(--group-color, #df6b3c) !important;
   border: 1.1px solid rgba(40, 34, 28, 0.68) !important;
   box-shadow: none !important;
 }
 html[data-theme="light"][data-palette="warm"] .project-group .project-name {
-  padding: 2px 7px 2px 5px;
   color: #28221c !important;
-  font-size: 13.5px !important;
-  font-weight: 650 !important;
   background-color: transparent !important;
   background-image: var(--ll-hl-svg, none) !important;
   background-position: center !important;
   background-size: calc(100% + 4px) calc(100% + 4px) !important;
   background-repeat: no-repeat !important;
 }
-html[data-theme="light"][data-palette="warm"] .todo-panel .project-group :is(.task-list, .completed-list) {
-  padding: 0 !important;
-  margin: 0 !important;
-  gap: 0 !important;
-}
 
 html[data-theme="light"][data-palette="warm"] .todo-panel .task-item,
 html[data-theme="light"][data-palette="warm"] .todo-panel .task-item:last-child,
 html[data-theme="light"][data-palette="warm"] .todo-panel .completed-list .task-item {
-  min-height: 36px !important;
-  margin: 0 !important;
-  padding: 5px 12px 5px 16px !important;
-  border: 0 !important;
-  border-bottom: var(--ll-notepad-rule) !important;
+  border-color: transparent !important;
+  border-bottom-color: var(--ll-rule-color) !important;
   border-radius: 0 !important;
   background: transparent !important;
   box-shadow: none !important;
-  opacity: 1 !important;
-  grid-template-columns: 12px 20px minmax(0, 1fr) minmax(0, auto) 24px !important;
 }
 html[data-theme="light"][data-palette="warm"] .todo-panel .task-item:hover,
 html[data-theme="light"][data-palette="warm"] .todo-panel .task-item:focus-within,
 html[data-theme="light"][data-palette="warm"] .todo-panel .task-item.menu-open {
   background: rgba(246, 226, 127, 0.26) !important;
-  border-bottom: var(--ll-notepad-rule) !important;
-}
-html[data-theme="light"][data-palette="warm"] .todo-panel .project-quick-add {
-  margin: 0 !important;
-  padding: 5px 14px 5px 28px !important;
-  border-bottom: var(--ll-notepad-rule) !important;
 }
 html[data-theme="light"][data-palette="warm"] .todo-panel .project-group > .completed-toggle {
-  display: flex !important;
-  width: 100% !important;
-  max-width: none !important;
-  min-height: 32px !important;
-  margin: 0 !important;
-  padding: 4px 14px 4px 36px !important;
-  align-items: center !important;
-  justify-content: flex-start !important;
-  border: 0 !important;
-  border-bottom: var(--ll-notepad-rule) !important;
-  border-radius: 0 !important;
   color: #7c7060 !important;
-  font-family: var(--ll-hand-font) !important;
-  font-size: 11.5px !important;
 }
 html[data-theme="light"][data-palette="warm"] .todo-panel .project-group > .completed-toggle:hover {
   background: rgba(246, 226, 127, 0.20) !important;
   color: #3f372e !important;
-}
-html[data-theme="light"][data-palette="warm"] .new-project-button {
-  width: auto !important;
-  display: inline-flex !important;
-  align-items: center;
-  align-self: flex-start;
-  margin: 8px 0 8px 16px !important;
-  padding: 6px 14px !important;
-  font-size: 12.5px !important;
 }
 
 /* Empty ruled lines + bottom-right 3-frame Boil Flower & Mushroom margin doodle */
@@ -490,10 +373,8 @@ html[data-theme="light"][data-palette="warm"] .todo-panel .task-scroll::after {
   display: none !important;
 }
 html[data-theme="light"][data-palette="warm"] .todo-panel .ll-notepad-filler {
-  position: relative;
-  display: block;
-  flex: 1 1 auto;
-  min-height: 76px;
+  position: absolute;
+  inset: var(--ll-notepad-start, 100%) 12px 8px;
   pointer-events: none;
   border-top: var(--ll-notepad-rule);
   background-image: repeating-linear-gradient(
@@ -503,6 +384,9 @@ html[data-theme="light"][data-palette="warm"] .todo-panel .ll-notepad-filler {
     rgba(196, 179, 152, 0.50) 35px,
     rgba(196, 179, 152, 0.50) 36px
   );
+}
+html[data-theme="light"][data-palette="warm"] .todo-panel .ll-notepad-filler[hidden] {
+  display: none;
 }
 html[data-theme="light"][data-palette="warm"] .todo-panel .ll-prop-garden {
   --ll-w: 72px;
@@ -516,17 +400,13 @@ html[data-theme="light"][data-palette="warm"] .todo-panel .ll-prop-garden {
 }
 
 html[data-theme="light"][data-palette="warm"] :is(.task-item .check, .calendar-detail-check) {
-  width: 20px !important;
-  height: 20px !important;
-  border: 0 !important;
+  border-color: transparent !important;
   border-radius: 0 !important;
-  background: transparent url("warm-assets/ll-check-rest.svg") center / 20px 20px no-repeat !important;
+  background: transparent url("warm-assets/ll-check-rest.svg") center / contain no-repeat !important;
   box-shadow: none !important;
 }
 html[data-theme="light"][data-palette="warm"] :is(.task-item.completed .check, .task-item.pending-completion .check, .calendar-detail-check.is-checked) {
-  width: 21px !important;
-  height: 21px !important;
-  background: transparent url("warm-assets/ll-check-done.svg") center / 21px 21px no-repeat !important;
+  background: transparent url("warm-assets/ll-check-done.svg") center / contain no-repeat !important;
 }
 html[data-theme="light"][data-palette="warm"] .calendar-todo-check {
   border: 0 !important;
@@ -562,25 +442,16 @@ html[data-theme="light"][data-palette="warm"] :is(.task-item.completed, .task-it
   text-decoration: none !important;
 }
 html[data-theme="light"][data-palette="warm"] .task-date-label {
-  font-family: var(--ll-hand-font) !important;
   color: #7c7162 !important;
-  font-size: 12px !important;
 }
 
 /* 7. Genuine Looseleaf Handwritten Calendar Grid, -54° `/` Hatching, Blue Today Underline & Terracotta Selected Loop */
 html[data-theme="light"][data-palette="warm"] .calendar-panel .weekdays {
-  margin: 2px 18px 6px !important;
-  padding-bottom: 0 !important;
-  border-bottom: 0 !important;
   color: #7c7467 !important;
-  font-size: 12px !important;
-  font-weight: 450 !important;
-  letter-spacing: 0.04em;
 }
 html[data-theme="light"][data-palette="warm"] .calendar-panel .calendar-grid {
   position: relative;
-  margin: 0 18px 18px !important;
-  border: 0 !important;
+  border-color: transparent !important;
   border-radius: 0 !important;
   background-color: transparent !important;
   background-image: var(--ll-calgrid-svg, none) !important;
@@ -588,15 +459,12 @@ html[data-theme="light"][data-palette="warm"] .calendar-panel .calendar-grid {
   background-size: calc(100% + 16px) calc(100% + 16px) !important;
   background-repeat: no-repeat !important;
   box-shadow: none !important;
-  overflow: visible !important;
 }
 html[data-theme="light"][data-palette="warm"] .calendar-panel .calendar-day {
   position: relative;
   z-index: 1;
-  border: 0 !important;
+  border-color: transparent !important;
   background: transparent !important;
-  padding: 5px 5px 4px !important;
-  overflow: hidden !important;
 }
 
 html[data-theme="light"][data-palette="warm"] .calendar-panel.calendar-detail-open :is(.calendar-header, .weekdays, .calendar-day:not(.selected-date)) {
@@ -614,49 +482,18 @@ html[data-theme="light"][data-palette="warm"] .calendar-panel .calendar-day:focu
   box-shadow: none !important;
 }
 
-html[data-theme="light"][data-palette="warm"] .calendar-panel .day-heading {
-  justify-content: flex-start;
-  gap: 1px;
-  margin-right: -3px;
-}
 html[data-theme="light"][data-palette="warm"] .calendar-panel .day-heading .day-fest {
-  font-size: 9.5px;
   text-overflow: ellipsis;
-}
-html[data-theme="light"][data-palette="warm"] .calendar-panel .day-heading .day-heading-marks {
-  min-width: 0;
-  max-width: calc(100% - 26px);
-  flex-shrink: 0;
-  gap: 2px;
-  overflow: hidden;
-}
-html[data-theme="light"][data-palette="warm"] .calendar-panel .day-heading .day-holiday {
-  width: 14px;
-  height: 14px;
-  font-size: 9px;
 }
 html[data-theme="light"][data-palette="warm"] .calendar-panel .day-number {
   position: relative;
   z-index: 2;
-  align-self: flex-start;
-  display: inline-grid !important;
-  place-items: center !important;
-  width: 25px !important;
-  min-width: 25px !important;
-  max-width: none !important;
-  height: 33px !important;
-  margin: 0 !important;
-  padding: 0 2px !important;
   font-family: var(--ll-hand-font) !important;
-  font-size: 17.5px !important;
   font-weight: 400 !important;
-  line-height: 1 !important;
-  letter-spacing: 0.01em !important;
   font-synthesis: none !important;
   color: #28221c !important;
   background: transparent !important;
   border-radius: 50% !important;
-  text-align: center !important;
 }
 
 /* Outside-month muted cells: -54° `/` diagonal graphite pencil hatching across full cell */
@@ -683,12 +520,8 @@ html[data-theme="light"][data-palette="warm"] .calendar-panel .calendar-day.mute
   background-image: url("warm-assets/ll-cal-hatch-3.svg");
 }
 html[data-theme="light"][data-palette="warm"] .calendar-panel .calendar-day.muted .day-number {
-  width: auto !important;
-  padding-inline: 0 !important;
-  font-size: 14.5px !important;
   font-weight: 400 !important;
   color: #847a6d !important;
-  text-align: center !important;
 }
 
 /* Today = royal-blue felt-pen underline (#2c4f9e) right beneath the numerals */
@@ -779,7 +612,7 @@ html[data-theme="light"][data-palette="warm"] .day-extension-mark {
 
 /* 8. Asymmetric Taped & Off-Axis Clipped Modals / Drawers with Corner Boil Sparkles */
 html[data-theme="light"][data-palette="warm"] :is(.popover, .modal, .settings-modal, .calendar-detail, .calendar-panel .calendar-detail, .task-menu, .time-picker) {
-  border: 0 !important;
+  border-color: transparent !important;
   border-radius: 2px !important;
   background-color: #fcf7eb !important;
   background-image:
@@ -857,28 +690,18 @@ html[data-theme="light"][data-palette="warm"] .ll-prop-modal-sparkles-r {
 }
 
 html[data-theme="light"][data-palette="warm"] .modal-title {
-  padding-top: 6px !important;
-  padding-bottom: 10px !important;
-  border-bottom: 0 !important;
   background: url("warm-assets/ll-title-underline.svg") left bottom / 78% 8px no-repeat !important;
 }
 html[data-theme="light"][data-palette="warm"] .modal-title h3 {
-  font-size: 18px !important;
-  font-weight: 650 !important;
   color: #28221c !important;
 }
 
 html[data-theme="light"][data-palette="warm"] :is(.calendar-detail-header, .calendar-panel .calendar-detail-header) {
   background: transparent !important;
-  border-bottom: 1.5px solid #cf6e58 !important;
 }
 html[data-theme="light"][data-palette="warm"] .calendar-detail-header h3,
 html[data-theme="light"][data-palette="warm"] .calendar-detail-time {
   font-family: var(--ll-hand-font) !important;
-}
-html[data-theme="light"][data-palette="warm"] .calendar-detail-body {
-  overflow-y: auto;
-  max-height: calc(var(--calendar-detail-height, 420px) - 58px);
 }
 html[data-theme="light"][data-palette="warm"] :is(.calendar-detail-schedule, .calendar-detail-todo-row) {
   border-radius: 0 !important;
@@ -905,28 +728,17 @@ html[data-theme="light"][data-palette="warm"] .calendar-detail-empty::before {
   animation: ll-boil-strip 0.51s steps(3, end) infinite;
 }
 
-html[data-theme="light"][data-palette="warm"] .settings-modal > form {
-  max-height: min(560px, calc(100vh - 70px));
-  overflow-y: auto;
-}
 html[data-theme="light"][data-palette="warm"] .settings-modal .apple-sync-card:has(#disconnectIcloud:not([hidden])) #icloudStatusText,
 html[data-theme="light"][data-palette="warm"] .settings-modal #syncProviders {
-  display: inline-block;
-  padding: 1px 7px;
-  border: 2px double #9e5a3c;
   border-radius: 3px;
   color: #82462b;
   background: rgba(217, 107, 67, 0.09);
-  font-size: 10.5px;
-  font-weight: 700;
-  transform: rotate(-3.5deg);
 }
 /* Paper controls in Preferences. Keep the native inputs for keyboard use. */
 html[data-theme="light"][data-palette="warm"] .settings-modal .switch {
   position: relative;
   display: inline-grid;
   place-items: center;
-  min-height: 28px;
   flex-shrink: 0;
 }
 html[data-theme="light"][data-palette="warm"] .settings-modal .switch input {
@@ -943,7 +755,7 @@ html[data-theme="light"][data-palette="warm"] .settings-modal .switch span {
   display: flex;
   align-items: center;
   width: 38px;
-  height: 21px;
+  height: 22px;
   padding: 2px;
   border: 1px solid var(--ll-control-line);
   border-radius: 11px 10px 10px 11px;
@@ -973,7 +785,6 @@ html[data-theme="light"][data-palette="warm"] .settings-modal .opacity-slider {
   --ll-slider-thumb: 15px;
   --ll-slider-stop: calc(var(--ll-slider-thumb) / 2 + (100% - var(--ll-slider-thumb)) * var(--ll-opacity-progress, 0));
   appearance: none;
-  height: 26px;
   border: 0;
   background: transparent;
 }
@@ -995,13 +806,14 @@ html[data-theme="light"][data-palette="warm"] .settings-modal .opacity-slider::-
 
 html[data-theme="light"][data-palette="warm"] .settings-modal :is(select, #closeActionSelect) {
   appearance: none;
-  min-height: 28px;
-  max-width: 100%;
   border: 1px solid var(--ll-control-line);
   border-radius: 5px 4px 6px 4px;
-  padding: 3px 24px 3px 8px;
+  padding-right: 21px;
   color: var(--luma-fg-1);
   background: var(--ll-control-paper) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='m2.5 4.5 3.4 3.1 3.7-3.4' fill='none' stroke='%236d5742' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") right 7px center / 12px 12px no-repeat;
+}
+html[data-theme="light"][data-palette="warm"] #closeActionSelect {
+  min-height: 29px;
 }
 html[data-theme="light"][data-palette="warm"] .settings-modal :is(select:focus-visible, .opacity-slider:focus-visible, .switch input:focus-visible + span) {
   outline: 2px solid #76634f;
