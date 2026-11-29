@@ -372,7 +372,7 @@ function closeToPreference() {
   privateExtensionWindows.hideAll();
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.hide();
   const st = localData.status();
-  if (st.closeAction !== 'edge') {
+  if (IS_MAC || st.closeAction !== 'edge') {
     hideEdgeWindow();
     return;
   }

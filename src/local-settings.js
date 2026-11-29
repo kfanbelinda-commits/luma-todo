@@ -1,5 +1,6 @@
 (() => {
   const $ = selector => document.querySelector(selector);
+  const isMac = window.luma?.platform === 'darwin';
   let busy = false;
   let current;
   function paint(value) {
@@ -9,11 +10,9 @@
     $('#inboxEnabledToggle').checked = value.inboxEnabled;
     $('#inboxEnabledToggle').disabled = !value.inboxPath;
     $('#scanInbox').disabled = !value.inboxEnabled;
-    $('#closeActionSelect').value = value.closeAction;
-    const isMac = window.luma?.platform === 'darwin';
-    const hideOption = $('#closeActionSelect option[value="hide"]');
-    if (hideOption) hideOption.textContent = isMac ? '隐藏窗口' : '隐藏到托盘';
-    const closeTitle = value.closeAction === 'edge' ? '贴边收起' : (isMac ? '隐藏窗口' : '隐藏到托盘');
+    const closeAction = isMac ? 'hide' : value.closeAction;
+    $('#closeActionSelect').value = closeAction;
+    const closeTitle = isMac ? '隐藏窗口' : (closeAction === 'edge' ? '贴边收起' : '隐藏到托盘');
     ['#hideButton', '#macHideButton', '#calendarHideButton'].forEach((selector) => {
       const button = $(selector);
       if (!button) return;
@@ -39,7 +38,12 @@
       $('#scanInbox').disabled = !current?.inboxEnabled;
     }
   }
-  $('#closeActionSelect').addEventListener('change', event => { const closeAction = event.target.value; run(() => window.luma.localConfigure({ closeAction })); });
+  if (!isMac) {
+    $('#closeActionSelect').addEventListener('change', event => {
+      const closeAction = event.target.value;
+      run(() => window.luma.localConfigure({ closeAction }));
+    });
+  }
   $('#inboxEnabledToggle').addEventListener('change', event => { const inboxEnabled = event.target.checked; run(() => window.luma.localConfigure({ inboxEnabled })); });
   $('#chooseInbox').addEventListener('click', () => run(() => window.luma.localChoose('inbox')));
   $('#chooseStorage').addEventListener('click', () => run(async () => {

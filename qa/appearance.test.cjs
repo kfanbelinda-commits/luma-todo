@@ -75,7 +75,7 @@ test('completed-count toggles align vertically across digit lengths and Jianchu 
   const weekCss = fs.readFileSync(path.join(root, 'src/week-view.css'), 'utf8');
   const extJs = fs.readFileSync(path.join(root, 'src/private-extensions.js'), 'utf8');
 
-  assert.match(palettesCss, /\.project-group > \.completed-toggle\s*\{[\s\S]*?min-width:\s*75px;[\s\S]*?justify-content:\s*flex-start;[\s\S]*?font-variant-numeric:\s*tabular-nums;/);
+  assert.match(palettesCss, /\.project-group > \.completed-toggle\s*\{[^}]*min-width:\s*80px;[^}]*margin:\s*2px 8px 2px auto;[^}]*font-variant-numeric:\s*tabular-nums;/);
   assert.match(holidaysCss, /\.day-extension-mark\s*\{color:var\(--extension-color,\s*#d4a853\)/);
   assert.match(holidaysCss, /html\[data-theme="light"\]\s+\.day-extension-mark\s*\{color:var\(--extension-light-color,\s*#94681d\)/);
   assert.match(weekCss, /\.week-extension-mark\s*\{color:var\(--extension-color,\s*#d4a853\)/);

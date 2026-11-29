@@ -750,11 +750,10 @@ html[data-theme="light"][data-palette="warm"] .project-group .project-name {
   font-weight: 400;
 }
 .project-group > .completed-toggle {
-  display: inline-flex;
-  width: auto;
-  min-width: 75px;
-  margin: 2px 4px 2px auto;
-  align-self: flex-end;
+  display: flex;
+  width: max-content;
+  min-width: 80px;
+  margin: 2px 8px 2px auto;
   justify-content: flex-start;
   text-align: left;
   font-variant-numeric: tabular-nums;
