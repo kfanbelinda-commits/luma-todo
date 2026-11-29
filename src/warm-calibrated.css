@@ -322,7 +322,7 @@ html[data-theme="light"][data-palette="warm"] :is(.modal label > input, .modal t
   -webkit-appearance: none;
 }
 
-/* Ruled task rows and blank space below the list */
+/* Paper labels for categories and an unruled task list. */
 html[data-theme="light"][data-palette="warm"] .todo-panel .task-scroll {
   background-image: linear-gradient(var(--ll-margin-rule), var(--ll-margin-rule)) !important;
   background-position: 11px 0;
@@ -337,18 +337,12 @@ html[data-theme="light"][data-palette="warm"] .project-group .project-color-dot 
 }
 html[data-theme="light"][data-palette="warm"] .project-group .project-name {
   color: #28221c !important;
-  background-color: transparent !important;
-  background-image: var(--ll-hl-svg, none) !important;
-  background-position: center !important;
-  background-size: calc(100% + 4px) calc(100% + 4px) !important;
-  background-repeat: no-repeat !important;
+  background: linear-gradient(94deg, transparent, rgba(225, 187, 91, 0.36) 10% 92%, transparent)
+    left bottom 1px / 100% 4px no-repeat;
 }
 
-html[data-theme="light"][data-palette="warm"] .todo-panel .task-item,
-html[data-theme="light"][data-palette="warm"] .todo-panel .task-item:last-child,
-html[data-theme="light"][data-palette="warm"] .todo-panel .completed-list .task-item {
+html[data-theme="light"][data-palette="warm"] .todo-panel .task-item {
   border-color: transparent !important;
-  border-bottom-color: var(--ll-rule-color) !important;
   border-radius: 0 !important;
   background: transparent !important;
   box-shadow: none !important;
@@ -372,16 +366,16 @@ html[data-theme="light"][data-palette="warm"] .todo-panel .task-scroll::after {
   display: none !important;
 }
 html[data-theme="light"][data-palette="warm"] .todo-panel .ll-notepad-filler {
+  --ll-blank-rule: rgba(196, 179, 152, 0.27);
   position: absolute;
   inset: var(--ll-notepad-start, 100%) 12px 8px;
   pointer-events: none;
-  border-top: var(--ll-notepad-rule);
+  border-top: 1px solid var(--ll-blank-rule);
   background-image: repeating-linear-gradient(
     to bottom,
     transparent 0px,
     transparent 35px,
-    rgba(196, 179, 152, 0.50) 35px,
-    rgba(196, 179, 152, 0.50) 36px
+    var(--ll-blank-rule) 35px 36px
   );
 }
 html[data-theme="light"][data-palette="warm"] .todo-panel .ll-notepad-filler[hidden] {

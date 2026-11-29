@@ -225,13 +225,7 @@ html[data-theme="light"][data-palette="warm"] .quick-input-wrap:focus-within {
   box-shadow: 2px 2px 0 rgba(217, 107, 67, 0.34);
 }
 
-/* Ruled notebook task rows & pen-drawn checkboxes */
-html[data-theme="light"][data-palette="warm"] .task-item {
-  border-bottom: 1px solid #dfd6c5;
-}
-html[data-theme="light"][data-palette="warm"] .task-item:last-child {
-  border-bottom: 1px solid #dfd6c5;
-}
+/* Warm task interaction and pen-drawn checkboxes */
 html[data-theme="light"][data-palette="warm"] .task-item:hover,
 html[data-theme="light"][data-palette="warm"] .task-item:focus-within,
 html[data-theme="light"][data-palette="warm"] .task-item.menu-open {

@@ -1,11 +1,11 @@
 /* Powered by Kevin Ngo's genuine LooseleafInkCore (pen.ts variable-pressure nibs,
    blobFill misregistration, calendarGridRecipe with dry-graphite grain & overshoots,
-   chisel highlight & measured soft-pencil strikeLines). */
+   and measured soft-pencil strikeLines). */
 (function () {
   const Core = window.LooseleafInkCore;
   if (!Core) return;
   const {
-    Ink, box, chain, line, seg, strike, highlight,
+    Ink, box, chain, line, seg, strike,
     blobFill, wash, roundRectPoly, clamp, makeRng
   } = Core;
 
@@ -223,23 +223,6 @@
     el.style.setProperty('--ll-calgrid-svg', toCssUrl(w, h, combined, pad, defs));
   }
 
-  function drawCategoryHighlight(el, w, h) {
-    if (el.closest('.project-group.collapsed')) {
-      el.style.removeProperty('--ll-hl-svg');
-      el.dataset.llRendered = 'collapsed';
-      return;
-    }
-    const key = `${w}x${h}:open`;
-    if (el.dataset.llRendered === key) return;
-    el.dataset.llRendered = key;
-
-    const ink = new Ink(`cat-hl:${el.textContent?.trim()}`, { tier: 'lo', grain: false });
-    ink.layer('rest', () => {
-      highlight(ink, 2, 3, Math.max(20, w - 4), Math.max(13, h - 5), { k: 0.78, opts: { alpha: 0.78 } });
-    });
-    el.style.setProperty('--ll-hl-svg', toCssUrl(w, h, ink.toSvg({ w, h, pad: 2 }).svg, 2));
-  }
-
   function measureInputTextWidth(input) {
     if (!input || !input.value) return 0;
     if (!measureCtx) return input.value.length * 13;
@@ -358,7 +341,6 @@
     if (w < 6 || h < 6) return;
 
     if (el.id === 'calendarGrid') return drawCalendarGrid(el, w, h);
-    if (el.classList.contains('project-name')) return drawCategoryHighlight(el, w, h);
     if (el.classList.contains('task-copy')) return drawCompletedStrike(el, w, h);
     if (el.matches('.modal, .calendar-detail')) return drawSheet(el, w, h);
     if (el.matches('.quick-input-wrap, .project-quick-input, .modal label > input, .modal textarea, .modal select, .calendar-editor-body input, .calendar-editor-body select, .calendar-editor-body textarea')) {
@@ -389,7 +371,6 @@
     '.danger-button',
     '.new-project-button',
     '.calendar-detail-add',
-    '.project-group .project-name',
     '.task-item .task-copy',
     '.modal label > input',
     '.modal textarea',
