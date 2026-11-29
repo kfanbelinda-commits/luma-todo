@@ -555,7 +555,9 @@ function applyPanelOpacity(value) {
   const opacity = Math.min(100, Math.max(0, Number.isFinite(numericValue) ? numericValue : 88));
   document.documentElement.style.setProperty('--panel-opacity', String(opacity / 100));
   $('#opacityValue').textContent = `${opacity}%`;
-  $('#opacitySlider').value = String(opacity);
+  const slider = $('#opacitySlider');
+  slider.value = String(opacity);
+  slider.style.setProperty('--ll-opacity-progress', String(slider.valueAsNumber / 100));
   return opacity;
 }
 
@@ -3366,7 +3368,6 @@ function bindEvents() {
     $('#autoStartToggle').checked = await window.luma?.getAutoStart();
     $('#lightModeToggle').checked = Boolean(state.settings.lightMode);
     applyLifeLogEnabled(state.settings.lifeLogEnabled);
-    $('#opacitySlider').value = state.settings.panelOpacity;
     applyPanelOpacity(state.settings.panelOpacity);
     openSettingsDialog();
     await Promise.all([refreshGoogleStatus(), refreshIcloudStatus(), refreshUpdateStatus(), refreshPrivateExtensionStatus(), refreshReminderSettings().catch(console.warn)]);
