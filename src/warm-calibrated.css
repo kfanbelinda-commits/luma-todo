@@ -1,0 +1,925 @@
+/* Warm stationery styling for the light Warm palette. */
+
+@font-face {
+  font-family: "LooseleafDigits";
+  src:
+    url("warm-assets/looseleaf-digits.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@keyframes ll-boil-strip {
+  from { background-position-x: 0px; }
+  to { background-position-x: calc(var(--ll-w, 48px) * -3); }
+}
+
+html[data-theme="light"][data-palette="warm"] {
+  --luma-fg-1: #28221c;
+  --luma-fg-2: #4a4035;
+  --luma-fg-3: #786d5f;
+  --luma-fg-disabled: #a39888;
+  --luma-stroke-1: #3b3228;
+  --luma-stroke-2: #cfc3af;
+  --luma-stroke-3: #e0d6c3;
+  --luma-bg-app: #faf5eb;
+  --luma-bg-app-rgb: 250, 245, 235;
+  --luma-bg-raised: #fbf7ee;
+  --luma-bg-control: #fdfaf3;
+  --luma-bg-subtle: #f2ead9;
+  --ink: #28221c;
+  --muted: #786d5f;
+  --line: #ddd2be;
+  --action-primary: #df6b3c;
+  --action-primary-strong: #cf5d30;
+  --action-on-primary: #1f1914;
+  --action-soft: rgba(246, 226, 127, 0.42);
+  --action-soft-hover: rgba(246, 226, 127, 0.62);
+  --action-soft-pressed: rgba(246, 226, 127, 0.78);
+  --action-border: #3b3228;
+  --action-focus-ring: rgba(184, 98, 62, 0.34);
+  --ll-hand-font: "LooseleafDigits", "PingFang SC", -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+  --ll-notepad-rule: 1px solid rgba(196, 179, 152, 0.54);
+  --ll-dur-boil: 0.51s;
+
+  --ll-warm-linen: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96'%3E%3Cfilter id='w'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.68' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.34  0 0 0 0 0.26  0 0 0 0 0.17  0 0 0 0.085 0'/%3E%3C/filter%3E%3Crect width='96' height='96' filter='url(%23w)'/%3E%3Cpath d='M0 12h96M0 36h96M0 60h96M0 84h96M12 0v96M36 0v96M60 0v96M84 0v96' stroke='rgba(255,250,240,0.18)' stroke-width='0.75'/%3E%3C/svg%3E");
+}
+
+.ll-prop {
+  display: none;
+}
+
+html[data-theme="light"][data-palette="warm"] .ll-prop {
+  display: block;
+}
+
+/* Linen desktop and paper panels */
+html[data-theme="light"][data-palette="warm"] .app-shell {
+  --panel-gap: 16px;
+  column-gap: 0;
+  position: relative;
+  isolation: isolate;
+  padding: 26px 26px 22px 20px !important;
+  border-radius: 14px !important;
+  background-color: rgba(226, 214, 194, calc(var(--panel-opacity, 0.92) * 0.96)) !important;
+  background-image:
+    radial-gradient(ellipse 118% 100% at 50% 36%, rgba(255, 251, 242, 0.36) 0%, transparent 56%, rgba(92, 68, 42, 0.14) 100%),
+    var(--ll-warm-linen) !important;
+  background-size: 100% 100%, 96px 96px !important;
+  border: 1px solid rgba(118, 98, 74, 0.38) !important;
+}
+
+html[data-theme="light"][data-palette="warm"] .app-shell.expanded:not(.calendar-transition) {
+  grid-template-columns: minmax(0, 1fr) var(--panel-gap)
+    clamp(282px, var(--todo-column-width, 390px), calc(100% - 440px - var(--panel-gap)));
+}
+
+/* Subtle Desk Coffee Ring peeking behind bottom-left of calendar sheet */
+html[data-theme="light"][data-palette="warm"] .ll-prop-desk-coffee {
+  position: absolute;
+  bottom: 0;
+  left: 4px;
+  width: 78px;
+  height: 78px;
+  background: url("warm-assets/ll-desk-coffee.svg") center / contain no-repeat;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.88;
+}
+
+html[data-theme="light"][data-palette="warm"] .panel-splitter {
+  z-index: 2;
+}
+html[data-theme="light"][data-palette="warm"] .panel-splitter::before {
+  background: rgba(116, 95, 70, 0.22) !important;
+  width: 2.5px;
+}
+
+/* 2. Clean-Cut Mulberry & Ivory Paper Sheets */
+html[data-theme="light"][data-palette="warm"] .calendar-panel,
+html[data-theme="light"][data-palette="warm"] .todo-panel {
+  position: relative;
+  overflow: visible !important;
+  border: 0 !important;
+  border-radius: 2px !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+html[data-theme="light"][data-palette="warm"] .calendar-panel {
+  z-index: 1;
+  background-color: rgba(248, 244, 236, var(--panel-opacity)) !important;
+  background-image:
+    linear-gradient(180deg, rgba(255, 253, 248, 0.46), rgba(240, 232, 216, 0.24)),
+    url("warm-assets/ll-mulberry-paper.svg") !important;
+  background-size: 100% 100%, 220px 220px !important;
+  background-repeat: no-repeat, repeat !important;
+  box-shadow:
+    0 1px 2px rgba(58, 44, 30, 0.14),
+    0 12px 26px -8px rgba(58, 44, 30, 0.24) !important;
+}
+
+html[data-theme="light"][data-palette="warm"] .todo-panel {
+  z-index: 2;
+  background-color: rgba(251, 245, 230, var(--panel-opacity)) !important;
+  background-image:
+    linear-gradient(180deg, rgba(255, 253, 247, 0.64), rgba(244, 234, 214, 0.32)),
+    url("warm-assets/ll-mulberry-paper.svg") !important;
+  background-size: 100% 100%, 220px 220px !important;
+  background-repeat: no-repeat, repeat !important;
+  box-shadow:
+    0 0 0 0.6px rgba(124, 104, 78, 0.28),
+    4px 4px 0 -0.5px #f5ecda,
+    4px 4px 0 0.6px rgba(110, 90, 66, 0.36),
+    8px 8px 0 -0.5px #eee3cc,
+    8px 8px 0 0.6px rgba(110, 90, 66, 0.30),
+    10px 16px 26px -6px rgba(58, 44, 30, 0.24) !important;
+}
+
+/* Three-frame Boil illustrations */
+html[data-theme="light"][data-palette="warm"] .ll-boil {
+  width: var(--ll-w, 48px);
+  height: var(--ll-h, 48px);
+  background-repeat: no-repeat !important;
+  background-position: 0px 0px;
+  background-size: calc(var(--ll-w, 48px) * 3) var(--ll-h, 48px) !important;
+  animation: ll-boil-strip var(--ll-dur-boil, 0.51s) steps(3, end) infinite;
+  pointer-events: none;
+}
+
+/* Calendar Top-Left Corner: Diagonal translucent masking tape (-32deg) */
+html[data-theme="light"][data-palette="warm"] .ll-prop-cal-tape {
+  position: absolute;
+  top: -9px;
+  left: -20px;
+  width: 84px;
+  height: 26px;
+  background: url("warm-assets/ll-tape-corner.svg") center / 100% 100% no-repeat;
+  transform: rotate(-32deg);
+  pointer-events: none;
+  z-index: 9;
+}
+
+/* Calendar Bottom-Left Outer Corner: 3-frame Boil Stubby the Pencil Mascot */
+html[data-theme="light"][data-palette="warm"] .ll-prop-cal-stubby {
+  --ll-w: 54px;
+  --ll-h: 54px;
+  position: absolute;
+  bottom: -14px;
+  left: -14px;
+  background-image: url("warm-assets/ll-boil-stubby.svg");
+  transform: rotate(-5deg);
+  filter: drop-shadow(0 3px 5px rgba(52, 38, 24, 0.20));
+  animation-delay: -0.17s;
+  z-index: 9;
+}
+
+/* Calendar Bottom-Right Corner: 3-frame Boil Acorn-Pair die-cut sticker */
+html[data-theme="light"][data-palette="warm"] .ll-prop-cal-acorns {
+  --ll-w: 44px;
+  --ll-h: 44px;
+  position: absolute;
+  bottom: -11px;
+  right: 12px;
+  background-image: url("warm-assets/ll-boil-acorns.svg");
+  transform: rotate(6deg);
+  filter: drop-shadow(0 2.5px 4px rgba(52, 38, 24, 0.18));
+  animation-delay: -0.34s;
+  z-index: 9;
+}
+
+/* Todo Outer Top-Right Corner: 3-frame Boil Sun Margin Doodle */
+html[data-theme="light"][data-palette="warm"] .ll-prop-todo-sun {
+  --ll-w: 44px;
+  --ll-h: 44px;
+  position: absolute;
+  top: -19px;
+  right: -13px;
+  background-image: url("warm-assets/ll-boil-sun.svg");
+  transform: rotate(8deg);
+  filter: drop-shadow(0 1.5px 2px rgba(52, 38, 24, 0.12));
+  animation-delay: -0.09s;
+  z-index: 10;
+}
+
+/* Compact mode adds tape and places Stubby in the blank ruled area. */
+html[data-theme="light"][data-palette="warm"] .ll-prop-todo-tape,
+html[data-theme="light"][data-palette="warm"] .ll-prop-todo-stubby {
+  display: none;
+}
+html[data-theme="light"][data-palette="warm"] .app-shell:not(.expanded) .ll-prop-todo-tape {
+  display: block;
+  position: absolute;
+  top: -9px;
+  left: -19px;
+  width: 82px;
+  height: 25px;
+  background: url("warm-assets/ll-tape-corner.svg") center / 100% 100% no-repeat;
+  transform: rotate(-31deg);
+  pointer-events: none;
+  z-index: 9;
+}
+html[data-theme="light"][data-palette="warm"] .app-shell:not(.expanded) .ll-prop-todo-stubby {
+  display: block;
+  --ll-w: 42px;
+  --ll-h: 42px;
+  position: absolute;
+  bottom: 4px;
+  left: 8px;
+  background-image: url("warm-assets/ll-boil-stubby.svg");
+  transform: rotate(-6deg);
+  filter: drop-shadow(0 3px 5px rgba(52, 38, 24, 0.20));
+  animation-delay: -0.17s;
+  z-index: 9;
+}
+
+/* Right Edge Folded Cloth Bookmark Ribbon */
+html[data-theme="light"][data-palette="warm"] .ll-prop-ribbon {
+  position: absolute;
+  right: -18px;
+  top: 44%;
+  width: 22px;
+  height: 50px;
+  background: url("warm-assets/ll-ribbon-tab-warm.svg") center / contain no-repeat;
+  pointer-events: none;
+  z-index: 8;
+}
+
+/* Panel headers */
+html[data-theme="light"][data-palette="warm"] .calendar-header {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 10px !important;
+  padding: 15px 18px 8px !important;
+  border-bottom: 0 !important;
+  background: transparent !important;
+}
+html[data-theme="light"][data-palette="warm"] #monthTitle {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  font-family: var(--ll-hand-font) !important;
+  font-size: 22px !important;
+  font-weight: 500 !important;
+  color: #28221c !important;
+  letter-spacing: 0.01em !important;
+  font-synthesis: none;
+}
+html[data-theme="light"][data-palette="warm"] #monthTitle::after {
+  content: none !important;
+  display: none !important;
+}
+html[data-theme="light"][data-palette="warm"] .month-lunar {
+  font-family: var(--ll-hand-font) !important;
+  color: #7d7466 !important;
+  font-size: 11px !important;
+  margin-top: 2px !important;
+  white-space: nowrap;
+}
+
+html[data-theme="light"][data-palette="warm"] .topbar {
+  padding: 16px 14px 11px !important;
+  background: transparent !important;
+  border-bottom: 1.5px solid #cf6e58 !important;
+}
+html[data-theme="light"][data-palette="warm"] .brand h1 {
+  font-size: 18.5px !important;
+  font-weight: 650 !important;
+  color: #28221c !important;
+}
+html[data-theme="light"][data-palette="warm"] .date-summary {
+  font-family: var(--ll-hand-font) !important;
+  font-size: 12px !important;
+}
+
+/* Hand drawn buttons and inputs */
+html[data-theme="light"][data-palette="warm"] :is(.date-summary, .topbar .icon-button, .month-controls .icon-button, .month-controls .soft-button, .calendar-view-switch, .primary-button, .secondary-button, .soft-button, .danger-button, .new-project-button, .calendar-detail-add) {
+  border: 0 !important;
+  border-radius: 4px !important;
+  background-color: transparent !important;
+  background-image: var(--ll-btn-bg, none) !important;
+  background-position: center !important;
+  background-size: calc(100% + 8px) calc(100% + 8px) !important;
+  background-repeat: no-repeat !important;
+  box-shadow: none !important;
+  color: #28221c !important;
+  font-weight: 560;
+  transition: transform 90ms ease-out !important;
+}
+html[data-theme="light"][data-palette="warm"] :is(.month-controls .icon-button, .month-controls .soft-button) {
+  color: #3f372e !important;
+  font-weight: 500 !important;
+}
+html[data-theme="light"][data-palette="warm"] .danger-button {
+  color: #fffaf4 !important;
+}
+html[data-theme="light"][data-palette="warm"] :is(.date-summary, .topbar .icon-button, .month-controls .icon-button, .month-controls .soft-button, .primary-button, .secondary-button, .soft-button, .danger-button, .new-project-button, .calendar-detail-add):hover {
+  background-color: transparent !important;
+  background-image: var(--ll-btn-bg-hover, var(--ll-btn-bg, none)) !important;
+  box-shadow: none !important;
+  transform: translateY(-0.5px);
+}
+html[data-theme="light"][data-palette="warm"] :is(.date-summary, .topbar .icon-button, .month-controls .icon-button, .month-controls .soft-button, .primary-button, .secondary-button, .soft-button, .danger-button, .new-project-button, .calendar-detail-add):active {
+  transform: translate(0.8px, 1.2px) !important;
+}
+html[data-theme="light"][data-palette="warm"] :is(.calendar-view-button[aria-pressed="true"], .calendar-editor-body .calendar-mode-button.active) {
+  background: #f6e27f !important;
+  color: #241e18 !important;
+  border-radius: 3px !important;
+  font-weight: 650;
+}
+
+/* Sketched pencil-and-slip inputs */
+html[data-theme="light"][data-palette="warm"] .quick-entry {
+  padding: 10px 14px 8px !important;
+  background: transparent !important;
+  border-bottom: var(--ll-notepad-rule) !important;
+}
+html[data-theme="light"][data-palette="warm"] .quick-input-wrap,
+html[data-theme="light"][data-palette="warm"] :is(.modal label > input, .modal textarea, .modal select, .calendar-editor-body input, .calendar-editor-body select, .calendar-editor-body textarea, .project-quick-input) {
+  border: 0 !important;
+  border-radius: 3px !important;
+  background-color: transparent !important;
+  background-image: var(--ll-field-svg, none) !important;
+  background-position: center !important;
+  background-size: calc(100% + 4px) calc(100% + 4px) !important;
+  background-repeat: no-repeat !important;
+  color: #28221c !important;
+  box-shadow: none !important;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+/* Ruled task rows and blank space below the list */
+html[data-theme="light"][data-palette="warm"] .todo-panel .task-scroll {
+  display: flex !important;
+  flex-direction: column !important;
+  padding: 0 !important;
+  min-height: 0;
+  background-image: none !important;
+}
+html[data-theme="light"][data-palette="warm"] .todo-panel #projectGroups {
+  padding: 0 !important;
+  flex: 0 0 auto;
+}
+html[data-theme="light"][data-palette="warm"] .todo-panel .project-group,
+html[data-theme="light"][data-palette="warm"] .todo-panel .project-group + .project-group {
+  margin: 0 !important;
+  padding: 0 !important;
+}
+html[data-theme="light"][data-palette="warm"] .todo-panel .project-header {
+  min-height: 38px !important;
+  margin: 0 !important;
+  padding: 6px 12px 5px 16px !important;
+  border-bottom: var(--ll-notepad-rule) !important;
+}
+html[data-theme="light"][data-palette="warm"] .project-group .project-color-dot {
+  width: 8px !important;
+  height: 8px !important;
+  flex: 0 0 8px !important;
+  border-radius: 50% !important;
+  background: var(--group-color, #df6b3c) !important;
+  border: 1.1px solid rgba(40, 34, 28, 0.68) !important;
+  box-shadow: none !important;
+}
+html[data-theme="light"][data-palette="warm"] .project-group .project-name {
+  padding: 2px 7px 2px 5px;
+  color: #28221c !important;
+  font-size: 13.5px !important;
+  font-weight: 650 !important;
+  background-color: transparent !important;
+  background-image: var(--ll-hl-svg, none) !important;
+  background-position: center !important;
+  background-size: calc(100% + 4px) calc(100% + 4px) !important;
+  background-repeat: no-repeat !important;
+}
+html[data-theme="light"][data-palette="warm"] .todo-panel .project-group :is(.task-list, .completed-list) {
+  padding: 0 !important;
+  margin: 0 !important;
+  gap: 0 !important;
+}
+
+html[data-theme="light"][data-palette="warm"] .todo-panel .task-item,
+html[data-theme="light"][data-palette="warm"] .todo-panel .task-item:last-child,
+html[data-theme="light"][data-palette="warm"] .todo-panel .completed-list .task-item {
+  min-height: 36px !important;
+  margin: 0 !important;
+  padding: 5px 12px 5px 16px !important;
+  border: 0 !important;
+  border-bottom: var(--ll-notepad-rule) !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  opacity: 1 !important;
+  grid-template-columns: 12px 20px minmax(0, 1fr) minmax(0, auto) 24px !important;
+}
+html[data-theme="light"][data-palette="warm"] .todo-panel .task-item:hover,
+html[data-theme="light"][data-palette="warm"] .todo-panel .task-item:focus-within,
+html[data-theme="light"][data-palette="warm"] .todo-panel .task-item.menu-open {
+  background: rgba(246, 226, 127, 0.26) !important;
+  border-bottom: var(--ll-notepad-rule) !important;
+}
+html[data-theme="light"][data-palette="warm"] .todo-panel .project-quick-add {
+  margin: 0 !important;
+  padding: 5px 14px 5px 28px !important;
+  border-bottom: var(--ll-notepad-rule) !important;
+}
+html[data-theme="light"][data-palette="warm"] .todo-panel .project-group > .completed-toggle {
+  display: flex !important;
+  width: 100% !important;
+  max-width: none !important;
+  min-height: 32px !important;
+  margin: 0 !important;
+  padding: 4px 14px 4px 36px !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  border: 0 !important;
+  border-bottom: var(--ll-notepad-rule) !important;
+  border-radius: 0 !important;
+  color: #7c7060 !important;
+  font-family: var(--ll-hand-font) !important;
+  font-size: 11.5px !important;
+}
+html[data-theme="light"][data-palette="warm"] .todo-panel .project-group > .completed-toggle:hover {
+  background: rgba(246, 226, 127, 0.20) !important;
+  color: #3f372e !important;
+}
+html[data-theme="light"][data-palette="warm"] .new-project-button {
+  width: auto !important;
+  display: inline-flex !important;
+  align-items: center;
+  align-self: flex-start;
+  margin: 8px 0 8px 16px !important;
+  padding: 6px 14px !important;
+  font-size: 12.5px !important;
+}
+
+/* Empty ruled lines + bottom-right 3-frame Boil Flower & Mushroom margin doodle */
+html[data-theme="light"][data-palette="warm"] .todo-panel .task-scroll::after {
+  content: none !important;
+  display: none !important;
+}
+html[data-theme="light"][data-palette="warm"] .todo-panel .ll-notepad-filler {
+  position: relative;
+  display: block;
+  flex: 1 1 auto;
+  min-height: 76px;
+  pointer-events: none;
+  border-top: var(--ll-notepad-rule);
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent 35px,
+    rgba(196, 179, 152, 0.50) 35px,
+    rgba(196, 179, 152, 0.50) 36px
+  );
+}
+html[data-theme="light"][data-palette="warm"] .todo-panel .ll-prop-garden {
+  --ll-w: 72px;
+  --ll-h: 54px;
+  position: absolute;
+  right: 12px;
+  bottom: 5px;
+  background-image: url("warm-assets/ll-boil-garden.svg");
+  opacity: 1;
+  animation-delay: -0.26s;
+}
+
+html[data-theme="light"][data-palette="warm"] :is(.task-item .check, .calendar-detail-check) {
+  width: 20px !important;
+  height: 20px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent url("warm-assets/ll-check-rest.svg") center / 20px 20px no-repeat !important;
+  box-shadow: none !important;
+}
+html[data-theme="light"][data-palette="warm"] :is(.task-item.completed .check, .task-item.pending-completion .check, .calendar-detail-check.is-checked) {
+  width: 21px !important;
+  height: 21px !important;
+  background: transparent url("warm-assets/ll-check-done.svg") center / 21px 21px no-repeat !important;
+}
+html[data-theme="light"][data-palette="warm"] .calendar-todo-check {
+  border: 0 !important;
+  background: transparent url("warm-assets/ll-check-rest.svg") center / 100% 100% no-repeat !important;
+}
+html[data-theme="light"][data-palette="warm"] .calendar-todo-check.is-checked {
+  background: transparent url("warm-assets/ll-check-done.svg") center / 100% 100% no-repeat !important;
+}
+html[data-theme="light"][data-palette="warm"] :is(.task-item.completed .check, .task-item.pending-completion .check, .calendar-detail-check.is-checked, .calendar-todo-check.is-checked)::after {
+  content: none !important;
+  display: none !important;
+}
+html[data-theme="light"][data-palette="warm"] .task-item .task-copy {
+  position: relative;
+}
+html[data-theme="light"][data-palette="warm"] .task-item .task-copy::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  mix-blend-mode: multiply;
+  opacity: 0.85;
+  background-image: var(--ll-strike-svg, none);
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+}
+html[data-theme="light"][data-palette="warm"] .task-item .task-title {
+  font-size: 13.5px !important;
+  color: #28221c !important;
+}
+html[data-theme="light"][data-palette="warm"] :is(.task-item.completed, .task-item.pending-completion) .task-title {
+  color: #6e6254 !important;
+  text-decoration: none !important;
+}
+html[data-theme="light"][data-palette="warm"] .task-date-label {
+  font-family: var(--ll-hand-font) !important;
+  color: #7c7162 !important;
+  font-size: 12px !important;
+}
+
+/* 7. Genuine Looseleaf Handwritten Calendar Grid, -54° `/` Hatching, Blue Today Underline & Terracotta Selected Loop */
+html[data-theme="light"][data-palette="warm"] .calendar-panel .weekdays {
+  margin: 2px 18px 6px !important;
+  padding-bottom: 0 !important;
+  border-bottom: 0 !important;
+  color: #7c7467 !important;
+  font-size: 12px !important;
+  font-weight: 450 !important;
+  letter-spacing: 0.04em;
+}
+html[data-theme="light"][data-palette="warm"] .calendar-panel .calendar-grid {
+  position: relative;
+  margin: 0 18px 18px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background-color: transparent !important;
+  background-image: var(--ll-calgrid-svg, none) !important;
+  background-position: center !important;
+  background-size: calc(100% + 16px) calc(100% + 16px) !important;
+  background-repeat: no-repeat !important;
+  box-shadow: none !important;
+  overflow: visible !important;
+}
+html[data-theme="light"][data-palette="warm"] .calendar-panel .calendar-day {
+  position: relative;
+  z-index: 1;
+  border: 0 !important;
+  background: transparent !important;
+  padding: 5px 5px 4px !important;
+  overflow: hidden !important;
+}
+
+html[data-theme="light"][data-palette="warm"] .calendar-panel.calendar-detail-open :is(.calendar-header, .weekdays, .calendar-day:not(.selected-date)) {
+  opacity: 1 !important;
+  filter: none !important;
+}
+html[data-theme="light"][data-palette="warm"] .calendar-panel :is(.calendar-day.today, .calendar-day.today.focused-date, .calendar-day.selected-date),
+html[data-theme="light"][data-palette="warm"] .calendar-panel.calendar-detail-open .calendar-day.selected-date {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+html[data-theme="light"][data-palette="warm"] .calendar-panel .calendar-day:hover,
+html[data-theme="light"][data-palette="warm"] .calendar-panel .calendar-day:focus-visible {
+  background: rgba(246, 226, 127, 0.22) !important;
+  box-shadow: none !important;
+}
+
+html[data-theme="light"][data-palette="warm"] .calendar-panel .day-heading {
+  position: relative;
+  justify-content: center !important;
+  min-height: 30px !important;
+}
+html[data-theme="light"][data-palette="warm"] .calendar-panel .day-heading .day-fest {
+  position: absolute;
+  left: 0;
+  top: 7px;
+  max-width: 28px;
+  font-size: 9.5px;
+}
+html[data-theme="light"][data-palette="warm"] .calendar-panel .day-heading .day-heading-marks {
+  position: absolute;
+  right: 0;
+  top: 4px;
+  margin-left: 0 !important;
+}
+html[data-theme="light"][data-palette="warm"] .calendar-panel .day-number {
+  position: relative;
+  z-index: 2;
+  align-self: center !important;
+  display: inline-grid !important;
+  place-items: center !important;
+  width: 30px !important;
+  min-width: 30px !important;
+  max-width: none !important;
+  height: 30px !important;
+  margin: 0 auto !important;
+  padding: 0 2px !important;
+  font-family: var(--ll-hand-font) !important;
+  font-size: 17.5px !important;
+  font-weight: 400 !important;
+  line-height: 1 !important;
+  letter-spacing: 0.01em !important;
+  font-synthesis: none !important;
+  color: #28221c !important;
+  background: transparent !important;
+  border-radius: 50% !important;
+  text-align: center !important;
+}
+
+/* Outside-month muted cells: -54° `/` diagonal graphite pencil hatching across full cell */
+html[data-theme="light"][data-palette="warm"] .calendar-panel .calendar-day.muted {
+  background: transparent !important;
+  opacity: 1 !important;
+}
+html[data-theme="light"][data-palette="warm"] .calendar-panel .calendar-day.muted::before {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.76;
+  background: url("warm-assets/ll-cal-hatch-0.svg") center / 100% 100% no-repeat;
+}
+html[data-theme="light"][data-palette="warm"] .calendar-panel .calendar-day.muted:nth-child(4n + 2)::before {
+  background-image: url("warm-assets/ll-cal-hatch-1.svg");
+}
+html[data-theme="light"][data-palette="warm"] .calendar-panel .calendar-day.muted:nth-child(4n + 3)::before {
+  background-image: url("warm-assets/ll-cal-hatch-2.svg");
+}
+html[data-theme="light"][data-palette="warm"] .calendar-panel .calendar-day.muted:nth-child(4n)::before {
+  background-image: url("warm-assets/ll-cal-hatch-3.svg");
+}
+html[data-theme="light"][data-palette="warm"] .calendar-panel .calendar-day.muted .day-number {
+  align-self: center !important;
+  width: auto !important;
+  min-width: 32px !important;
+  max-width: none !important;
+  font-size: 14.5px !important;
+  font-weight: 400 !important;
+  color: #847a6d !important;
+  text-align: center !important;
+}
+
+/* Today = royal-blue felt-pen underline (#2c4f9e) right beneath the numerals */
+html[data-theme="light"][data-palette="warm"] .calendar-panel .calendar-day.today .day-number::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 1px;
+  transform: translateX(-50%);
+  width: 22px;
+  height: 5px;
+  pointer-events: none;
+  background: url("warm-assets/ll-today-under-0.svg") center / 100% 100% no-repeat;
+}
+html[data-theme="light"][data-palette="warm"] .calendar-panel .calendar-day.today:nth-child(3n + 2) .day-number::after {
+  background-image: url("warm-assets/ll-today-under-1.svg");
+}
+html[data-theme="light"][data-palette="warm"] .calendar-panel .calendar-day.today:nth-child(3n) .day-number::after {
+  background-image: url("warm-assets/ll-today-under-2.svg");
+}
+
+/* Selected date = thick terracotta marker brush loop + circular peach wash */
+html[data-theme="light"][data-palette="warm"] .calendar-panel .calendar-day.selected-date .day-number,
+html[data-theme="light"][data-palette="warm"] .calendar-panel:not(:has(.calendar-day.selected-date)) .calendar-day.today .day-number {
+  width: 33px !important;
+  min-width: 33px !important;
+  height: 33px !important;
+  color: #241e18 !important;
+  background: transparent url("warm-assets/ll-selected-ring-0.svg") center / 33px 33px no-repeat !important;
+}
+html[data-theme="light"][data-palette="warm"] .calendar-panel .calendar-day.selected-date:nth-child(4n + 2) .day-number {
+  background-image: url("warm-assets/ll-selected-ring-1.svg") !important;
+}
+html[data-theme="light"][data-palette="warm"] .calendar-panel .calendar-day.selected-date:nth-child(4n + 3) .day-number {
+  background-image: url("warm-assets/ll-selected-ring-2.svg") !important;
+}
+html[data-theme="light"][data-palette="warm"] .calendar-panel .calendar-day.selected-date:nth-child(4n) .day-number {
+  background-image: url("warm-assets/ll-selected-ring-3.svg") !important;
+}
+
+/* Clean Looseleaf Dot-Style Calendar Events & Warm Marker Spans */
+html[data-theme="light"][data-palette="warm"] .day-event {
+  font-family: var(--ll-hand-font) !important;
+}
+html[data-theme="light"][data-palette="warm"] .day-overflow {
+  font-family: var(--ll-hand-font) !important;
+  font-size: 11.5px !important;
+  color: #786d5f !important;
+}
+html[data-theme="light"][data-palette="warm"] .day-event.calendar-event-item {
+  position: relative;
+  padding: 1px 4px 1px 13px !important;
+  border: 0 !important;
+  border-radius: 3px !important;
+  background: transparent !important;
+  color: #2a241e !important;
+  box-shadow: none !important;
+}
+html[data-theme="light"][data-palette="warm"] .day-event.calendar-event-item::before {
+  content: "" !important;
+  display: block !important;
+  position: absolute;
+  left: 2px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 6.5px;
+  height: 6.5px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--event-color, #df6b3c) 76%, #c98a5b 24%);
+  border: 1px solid rgba(40, 34, 28, 0.62);
+}
+html[data-theme="light"][data-palette="warm"] .day-event.calendar-event-item:hover {
+  background: rgba(246, 226, 127, 0.36) !important;
+}
+html[data-theme="light"][data-palette="warm"] .calendar-span-event {
+  z-index: 3;
+  border: 0 !important;
+  border-radius: 3px 6px 4px 5px !important;
+  color: #28221c !important;
+  font-family: var(--ll-hand-font) !important;
+  font-weight: 500;
+  background: color-mix(in srgb, var(--event-color, #d98b52) 26%, #f5ebd4 74%) !important;
+  box-shadow: inset 0 -1px 0 rgba(58, 44, 30, 0.14) !important;
+}
+html[data-theme="light"][data-palette="warm"] .day-event.calendar-todo-item {
+  border: 0 !important;
+  background: transparent !important;
+  color: #362e26 !important;
+  padding-left: 2px !important;
+}
+html[data-theme="light"][data-palette="warm"] .day-event.calendar-todo-item.completed-calendar-event {
+  color: #827666 !important;
+  text-decoration-color: rgba(110, 98, 84, 0.45) !important;
+}
+html[data-theme="light"][data-palette="warm"] .day-extension-mark {
+  color: #94681d !important;
+}
+
+/* 8. Asymmetric Taped & Off-Axis Clipped Modals / Drawers with Corner Boil Sparkles */
+html[data-theme="light"][data-palette="warm"] :is(.popover, .modal, .settings-modal, .calendar-detail, .calendar-panel .calendar-detail, .task-menu, .time-picker) {
+  border: 0 !important;
+  border-radius: 2px !important;
+  background-color: #fcf7eb !important;
+  background-image:
+    var(--ll-sheet-border, none),
+    linear-gradient(180deg, rgba(255, 253, 247, 0.68), rgba(241, 232, 213, 0.38)),
+    url("warm-assets/ll-mulberry-paper.svg") !important;
+  background-size: 100% 100%, 100% 100%, 220px 220px !important;
+  background-repeat: no-repeat, no-repeat, repeat !important;
+  color: #28221c !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow:
+    0 2px 4px rgba(46, 35, 24, 0.20),
+    0 18px 38px rgba(46, 35, 24, 0.24) !important;
+}
+html[data-theme="light"][data-palette="warm"] .modal::backdrop {
+  background: rgba(46, 36, 26, 0.36) !important;
+  backdrop-filter: blur(1.5px) !important;
+}
+
+html[data-theme="light"][data-palette="warm"] .ll-prop-tape {
+  position: absolute;
+  width: 78px;
+  height: 26px;
+  background: url("warm-assets/ll-tape.svg") center / 100% 100% no-repeat;
+  pointer-events: none;
+  z-index: 12;
+  filter: drop-shadow(0 1px 1.5px rgba(46, 35, 24, 0.16));
+}
+html[data-theme="light"][data-palette="warm"] .ll-prop-tape-l {
+  top: -11px;
+  left: -22px;
+  transform: rotate(-36deg);
+}
+html[data-theme="light"][data-palette="warm"] .ll-prop-tape-r {
+  top: -11px;
+  right: -22px;
+  transform: rotate(32deg);
+}
+
+/* Off-axis left-corner clip on modals — NEVER dead-center 50%! */
+html[data-theme="light"][data-palette="warm"] .ll-prop-modal-binder {
+  position: absolute;
+  top: -22px;
+  left: 24px;
+  transform: rotate(-5deg);
+  width: 44px;
+  height: 39px;
+  background: url("warm-assets/ll-binder-clip.svg") center / contain no-repeat;
+  pointer-events: none;
+  z-index: 12;
+}
+
+html[data-theme="light"][data-palette="warm"] .ll-prop-modal-sparkles-l {
+  --ll-w: 36px;
+  --ll-h: 34px;
+  position: absolute;
+  bottom: 8px;
+  left: 12px;
+  background-image: url("warm-assets/ll-boil-sparkles.svg");
+  opacity: 0.88;
+  animation-delay: -0.19s;
+  z-index: 12;
+}
+html[data-theme="light"][data-palette="warm"] .ll-prop-modal-sparkles-r {
+  --ll-w: 40px;
+  --ll-h: 40px;
+  position: absolute;
+  bottom: -14px;
+  right: -12px;
+  background-image: url("warm-assets/ll-boil-sun.svg");
+  transform: rotate(9deg);
+  animation-delay: -0.29s;
+  z-index: 12;
+}
+
+html[data-theme="light"][data-palette="warm"] .modal-title {
+  padding-top: 6px !important;
+  padding-bottom: 10px !important;
+  border-bottom: 0 !important;
+  background: url("warm-assets/ll-title-underline.svg") left bottom / 78% 8px no-repeat !important;
+}
+html[data-theme="light"][data-palette="warm"] .modal-title h3 {
+  font-size: 18px !important;
+  font-weight: 650 !important;
+  color: #28221c !important;
+}
+
+html[data-theme="light"][data-palette="warm"] :is(.calendar-detail-header, .calendar-panel .calendar-detail-header) {
+  background: transparent !important;
+  border-bottom: 1.5px solid #cf6e58 !important;
+}
+html[data-theme="light"][data-palette="warm"] .calendar-detail-header h3,
+html[data-theme="light"][data-palette="warm"] .calendar-detail-time {
+  font-family: var(--ll-hand-font) !important;
+}
+html[data-theme="light"][data-palette="warm"] .calendar-detail-body {
+  overflow-y: auto;
+  max-height: calc(var(--calendar-detail-height, 420px) - 58px);
+}
+html[data-theme="light"][data-palette="warm"] :is(.calendar-detail-schedule, .calendar-detail-todo-row) {
+  border-radius: 0 !important;
+  border-bottom: var(--ll-notepad-rule) !important;
+}
+html[data-theme="light"][data-palette="warm"] :is(.calendar-detail-schedule:not(.readonly), .calendar-detail-todo-row):hover {
+  background: rgba(246, 226, 127, 0.30) !important;
+}
+
+html[data-theme="light"][data-palette="warm"] .calendar-detail-empty {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #786d5f;
+}
+html[data-theme="light"][data-palette="warm"] .calendar-detail-empty::before {
+  content: "";
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  --ll-w: 28px;
+  --ll-h: 28px;
+  background: url("warm-assets/ll-boil-stubby.svg") 0px 0px / 84px 28px no-repeat;
+  animation: ll-boil-strip 0.51s steps(3, end) infinite;
+}
+
+html[data-theme="light"][data-palette="warm"] .settings-modal > form {
+  max-height: min(560px, calc(100vh - 70px));
+  overflow-y: auto;
+}
+html[data-theme="light"][data-palette="warm"] .settings-modal .apple-sync-card:has(#disconnectIcloud:not([hidden])) #icloudStatusText,
+html[data-theme="light"][data-palette="warm"] .settings-modal #syncProviders {
+  display: inline-block;
+  padding: 1px 7px;
+  border: 2px double #9e5a3c;
+  border-radius: 3px;
+  color: #82462b;
+  background: rgba(217, 107, 67, 0.09);
+  font-size: 10.5px;
+  font-weight: 700;
+  transform: rotate(-3.5deg);
+}
+html[data-theme="light"][data-palette="warm"] .switch span {
+  background: #e6dcc8 !important;
+  border: 1.3px solid #3b3228 !important;
+}
+html[data-theme="light"][data-palette="warm"] .switch span::after {
+  background: #fdfaf3 !important;
+  border: 1.2px solid #3b3228 !important;
+  box-shadow: none !important;
+}
+html[data-theme="light"][data-palette="warm"] .switch input:checked + span {
+  background: #df6b3c !important;
+  border-color: #28221c !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme="light"][data-palette="warm"] .ll-boil,
+  html[data-theme="light"][data-palette="warm"] .calendar-detail-empty::before {
+    animation: none !important;
+    background-position-x: 0px !important;
+  }
+}
