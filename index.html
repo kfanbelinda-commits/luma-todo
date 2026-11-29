@@ -31,7 +31,6 @@
         <header class="calendar-header drag-region">
           <button id="calendarHideButton" class="mac-close-button no-drag" type="button" aria-label="隐藏窗口" title="隐藏窗口"></button>
           <div>
-            <p class="eyebrow">计划与时间节点</p>
             <h2 id="monthTitle">2026 年 9 月</h2>
             <p id="monthLunar" class="month-lunar"></p>
           </div>
@@ -112,7 +111,6 @@
                   </label>
                 </div>
                 <label id="calendarEventNotesLabel" hidden>吉课说明<textarea id="calendarEventNotes" rows="4" maxlength="4000"></textarea></label>
-                <p id="calendarItemTypeHint" class="calendar-item-type-hint">待办可以设置日期和具体时间，仍会保留在「我的待办」</p>
                 <div class="project-form-actions calendar-editor-actions">
                   <button id="deleteCalendarEventButton" type="button" class="danger-button" hidden>删除日程</button>
                   <button id="calendarTaskSubmit" type="submit" class="primary-button">添加事项</button>
@@ -157,13 +155,7 @@
 
         <section class="quick-entry">
           <div class="quick-input-wrap">
-            <span class="spark">✦</span>
             <input id="quickInput" autocomplete="off" aria-label="待办内容" placeholder="输入待办，按 Enter 添加" />
-            <button id="addTask" class="add-button" aria-label="添加待办" title="添加待办">
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M2.4 4.1 22 12 2.4 19.9l2.2-6.1L16.2 12 4.6 10.2 2.4 4.1Z" />
-              </svg>
-            </button>
           </div>
         </section>
 
@@ -278,7 +270,7 @@
     <dialog id="scheduleDialog" class="modal schedule-modal">
       <form method="dialog" id="scheduleForm">
         <div class="modal-title">
-          <div><p class="eyebrow">日期与提醒</p><h3>安排任务</h3></div>
+          <h3>安排任务</h3>
           <button id="cancelScheduleButton" type="button" class="icon-button" aria-label="关闭">×</button>
         </div>
         <p id="scheduleTaskTitle" class="schedule-task-title"></p>
@@ -300,7 +292,7 @@
 
     <dialog id="settingsDialog" class="modal settings-modal">
       <form method="dialog">
-        <div class="modal-title"><div><h3>Luma Todo</h3><p class="eyebrow">偏好设置</p></div><button id="closeSettingsButton" type="button" class="icon-button settings-close-button" aria-label="关闭设置" title="关闭">×</button></div>
+        <div class="modal-title"><h3>偏好设置</h3><button id="closeSettingsButton" type="button" class="icon-button settings-close-button" aria-label="关闭设置" title="关闭">×</button></div>
         <div class="settings-list">
           <section class="settings-section">
             <div><strong>开机自动显示</strong><small>登录系统后显示桌面小组件</small></div>
@@ -373,7 +365,7 @@
           <section class="sync-card apple-sync-card">
             <div class="apple-sync-heading">
               <div class="apple-logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18h10.2a3.8 3.8 0 0 0 .5-7.55 6.2 6.2 0 0 0-12.05-1.15A4.4 4.4 0 0 0 7 18Z"/></svg></div>
-              <div class="sync-copy"><strong>iCloud 日历 <span class="experimental-badge">实验</span></strong></div>
+              <div class="sync-copy"><strong>iCloud 日历</strong></div>
             </div>
             <div class="apple-sync-row">
               <div class="apple-sync-kind"><small id="icloudStatusText" role="status">正在检查状态…</small></div>

@@ -779,8 +779,8 @@ body.week-dragging .week-block.is-dragging { pointer-events: none; }
   color: color-mix(in srgb, var(--action-on-primary, #f6f7f9) 84%, #c99a4d);
 }
 
-.week-extension-mark {color:var(--extension-color);background:var(--extension-bg);}
-html[data-theme="light"] .week-extension-mark {color:var(--extension-light-color);background:var(--extension-light-bg);}
+.week-extension-mark {color:var(--extension-color, #d4a853);background:var(--extension-bg, rgba(212, 168, 83, .14));}
+html[data-theme="light"] .week-extension-mark {color:var(--extension-light-color, #94681d);background:var(--extension-light-bg, rgba(180, 134, 48, .12));}
 
-.week-mini-extension {color:var(--extension-color);}
-html[data-theme="light"] .week-mini-extension {color:var(--extension-light-color);}
+.week-mini-extension {color:var(--extension-color, #d4a853);}
+html[data-theme="light"] .week-mini-extension {color:var(--extension-light-color, #94681d);}

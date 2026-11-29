@@ -222,3 +222,24 @@ test('failure list displays names and causes safely, including deletion errors',
   assert.equal(rows[0].textContent, '<img src=x>：HTTP 503');
   assert.match(rows[1].textContent, /Deleted task（待同步删除）：offline/);
 });
+
+test('conflicts and failures on companion iCloud calendars stay visible without switching calendar dropdown', () => {
+  const { context, $ } = renderer(async () => {});
+  const flightUrl = 'https://qa.invalid/flights/';
+  const snap = snapshot({ id: 'flight-1', itemType: 'event', title: 'EU2861', dueDate: '2026-12-04', time: '21:00', endDate: '2026-12-05', endTime: '00:35', eventColor: '#91a9c7', notes: '本地备注' });
+  context.state.tasks = [{
+    id: 'flight-1',
+    itemType: 'event',
+    title: 'EU2861',
+    icloudCalendarUrl: flightUrl,
+    icloudCalendarName: '飞行计划',
+    icloudConflict: { type: 'both-modified', local: snap, remote: { ...snap, notes: '云端备注' } },
+  }];
+  context.refreshIcloudConflictButton();
+  assert.equal($('#resolveIcloudConflicts').hidden, false);
+  assert.equal($('#resolveIcloudConflicts').textContent, '处理同步冲突（1）');
+  context.showIcloudConflict();
+  assert.match($('#icloudConflictReason').textContent, /【日历：飞行计划】/);
+  assert.match($('#icloudConflictLocal').value, /备注：本地备注/);
+  assert.match($('#icloudConflictRemote').value, /备注：云端备注/);
+});

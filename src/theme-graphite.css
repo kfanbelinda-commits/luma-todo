@@ -4349,3 +4349,156 @@ html[data-theme="light"] .calendar-editor-body .time-text-input:focus {
   box-shadow: 0 0 0 2px rgba(63, 99, 137, 0.12);
 }
 
+/* Unslop UI refinement: 4px spacing grid, nested radii, calm secondary actions, 600 weights */
+.app-shell {
+  --panel-gap: 8px;
+}
+h1,
+h2,
+h3,
+.project-title,
+.calendar-detail-section-title,
+.settings-modal .modal-title h3,
+.settings-modal .settings-section strong,
+.settings-modal .account-card strong,
+.sync-copy strong,
+.project-form-actions .primary-button,
+.opacity-control output {
+  font-weight: 600;
+}
+h1 {
+  font-size: 21px;
+  letter-spacing: -0.02em;
+}
+h2 {
+  font-size: 22px;
+  letter-spacing: -0.02em;
+}
+h3 {
+  font-size: 17px;
+  letter-spacing: -0.01em;
+}
+.topbar,
+.calendar-header {
+  padding: 14px 16px 10px;
+}
+.icon-button {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+}
+.date-summary {
+  height: 28px;
+  border-radius: 8px;
+}
+html .month-controls .soft-button,
+html[data-theme="light"] .month-controls .soft-button {
+  height: 28px;
+  min-height: 28px;
+  padding: 0 10px;
+  border-radius: 8px;
+}
+.quick-entry {
+  padding: 4px 12px;
+}
+.quick-input-wrap {
+  min-height: 40px;
+  padding: 0 12px;
+  gap: 8px;
+  border-radius: 8px;
+}
+.quick-input-wrap input {
+  font-size: 14.5px;
+}
+.task-scroll {
+  padding: 4px 12px 12px;
+}
+.calendar-grid {
+  margin: 0 12px;
+}
+.weekdays {
+  margin: 4px 12px 6px;
+  font-weight: 600;
+}
+.new-project-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  width: auto;
+  margin: 8px 0 0 4px;
+  padding: 6px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  border-radius: 8px;
+  color: var(--muted);
+  background: transparent;
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.2;
+}
+.new-project-button:hover,
+.new-project-button:focus-visible {
+  color: var(--ink);
+  border-color: var(--action-border);
+  background: var(--action-soft);
+}
+html[data-theme="light"] .new-project-button {
+  border-color: var(--luma-stroke-2);
+  color: var(--luma-fg-3);
+  background: transparent;
+}
+html[data-theme="light"] .new-project-button:hover,
+html[data-theme="light"] .new-project-button:focus-visible {
+  border-color: var(--luma-stroke-1);
+  color: var(--luma-fg-1);
+  background: var(--luma-bg-subtle);
+}
+.popover,
+.modal,
+.calendar-detail {
+  border-radius: 12px;
+}
+.modal label > input,
+.time-text-input,
+.calendar-task-modal select,
+.calendar-editor-body > label > :is(input, textarea),
+.calendar-editor-body .calendar-create-fields > label > input,
+.calendar-editor-body select,
+.calendar-editor-body .time-text-input,
+.primary-button,
+.secondary-button,
+.danger-button,
+.calendar-editor-actions .primary-button,
+.calendar-editor-actions .danger-button,
+.project-quick-input,
+.project-quick-submit {
+  border-radius: 8px;
+}
+.calendar-editor-body .calendar-item-type-switch {
+  border-radius: 9px;
+  padding: 3px;
+}
+.calendar-editor-body .calendar-mode-button {
+  border-radius: 6px;
+  font-weight: 600;
+}
+.calendar-detail-project {
+  border-radius: 5px;
+}
+.calendar-detail-add {
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  border-radius: 8px;
+  font-weight: 500;
+}
+html[data-theme="light"] .calendar-detail-add {
+  border: 1px solid var(--luma-stroke-2);
+}
+.settings-modal .modal-title {
+  min-height: 28px;
+  align-items: center;
+}
+.settings-modal .modal-title h3 {
+  font-size: 16px;
+  line-height: 22px;
+}
+
+

@@ -590,3 +590,93 @@ test('companion calendar allowUnlinkedUpload=false imports flights with notes an
   assert.equal(imported.notes, '地点：天府机场 T2');
   assert.equal(state.tasks.some((item) => item.icloudUid === 'cancelled@icloud'), false);
 });
+
+test('event notes upload on creation and round-trip two-way edits and conflicts', async () => {
+  const newEvent = {
+    id: 'notes-create',
+    itemType: 'event',
+    title: '项目复盘',
+    dueDate: '2026-12-10',
+    endDate: '2026-12-10',
+    time: '14:00',
+    endTime: '15:00',
+    eventColor: '#91a9c7',
+    notes: '第一行备注\n第二行详情',
+    projectId: 'inbox',
+    updatedAt: 100,
+  };
+  let savedIcs = '';
+  const createH = harness([newEvent], [], {
+    put: async (_href, upload, uid) => {
+      savedIcs = taskToIcloudIcs(upload, uid);
+      return '"n1"';
+    },
+  });
+  const created = await createH.run();
+  assert.equal(created.summary.created, 1);
+  assert.match(savedIcs, /DESCRIPTION:第一行备注\\n第二行详情/);
+
+  const linked = createH.state.tasks[0];
+  const remoteBase = parseIcloudEvent(savedIcs, linked.icloudHref, '"n1"', calendar);
+
+  // Only local notes changed -> uploads to iCloud
+  linked.notes = '本地修改后的备注';
+  let updatedIcs = '';
+  const localNotesH = harness([linked], [remoteBase], {
+    put: async (_href, upload, uid) => {
+      updatedIcs = taskToIcloudIcs(upload, uid);
+      return '"n2"';
+    },
+  });
+  const localNotesRes = await localNotesH.run();
+  assert.equal(localNotesRes.summary.updated, 1);
+  assert.match(updatedIcs, /DESCRIPTION:本地修改后的备注/);
+
+  // Only remote notes changed -> pulls into Luma
+  const syncedTask = localNotesH.state.tasks[0];
+  const remoteNotesChanged = parseIcloudEvent(
+    updatedIcs.replace('DESCRIPTION:本地修改后的备注', 'DESCRIPTION:iCloud 侧补充备注'),
+    syncedTask.icloudHref,
+    '"n3"',
+    calendar
+  );
+  const remoteNotesH = harness([syncedTask], [remoteNotesChanged]);
+  const remoteNotesRes = await remoteNotesH.run();
+  assert.equal(remoteNotesRes.summary.downloaded, 1);
+  assert.equal(remoteNotesH.state.tasks[0].notes, 'iCloud 侧补充备注');
+
+  // Both sides changed notes differently -> flags conflict
+  const baseForConflict = remoteNotesH.state.tasks[0];
+  baseForConflict.notes = 'Luma 侧新备注';
+  const conflictingRemote = { ...remoteNotesChanged, notes: 'Apple 侧新备注', etag: '"n4"' };
+  const conflictH = harness([baseForConflict], [conflictingRemote]);
+  const conflictRes = await conflictH.run();
+  assert.equal(conflictRes.summary.conflicts, 1);
+  assert.equal(conflictH.state.tasks[0].icloudConflict.type, 'both-modified');
+  assert.deepEqual(conflictH.state.tasks[0].icloudConflict.fields, ['notes']);
+});
+
+test('already-imported event becoming STATUS:CANCELLED in iCloud updates Luma safely', async () => {
+  const externalEvent = task({
+    id: 'icloud-ext-cancel',
+    icloudExternal: true,
+    projectId: 'apple-calendar',
+  });
+  const cancelledRemote = remote(externalEvent, { cancelled: true, etag: '"c2"' });
+
+  // Untouched external Apple event cancelled in iCloud -> removed cleanly
+  const cleanH = harness([externalEvent], [cancelledRemote]);
+  const cleanRes = await cleanH.run();
+  assert.equal(cleanRes.summary.deleted, 1);
+  assert.equal(cleanH.state.tasks.length, 0);
+
+  // Locally modified event cancelled in iCloud -> preserved with conflict
+  const editedLocal = task({ id: 'icloud-edited-cancel', icloudExternal: true, projectId: 'apple-calendar' });
+  editedLocal.title = '本地刚改过标题';
+  const editedH = harness([editedLocal], [remote(editedLocal, { title: 'Meeting', cancelled: true, etag: '"c3"' })]);
+  const editedRes = await editedH.run();
+  assert.equal(editedRes.summary.conflicts, 1);
+  assert.equal(editedH.state.tasks.length, 1);
+  assert.equal(editedH.state.tasks[0].icloudConflict.type, 'remote-deleted-local-modified');
+});
+

@@ -1,17 +1,17 @@
 # Luma Todo
 
 
-一个轻量的桌面待办、月历与生活记录工具，同时提供 **macOS（Apple 芯片）** 与 **Windows** 两个版本。当前版本为 **v1.9.6**。
+一个轻量的桌面待办、月历与生活记录工具，同时提供 **macOS（Apple 芯片）** 与 **Windows** 两个版本。当前版本为 **v1.9.7**。
 
 ![界面预览](./assets/Lumatodo.png)
 
 ## 下载与安装
 
-请按操作系统下载对应版本，当前均为 **v1.9.6**。
+请按操作系统下载对应版本，当前均为 **v1.9.7**。
 
-### macOS 版（Apple 芯片 / arm64 · v1.9.6）
+### macOS 版（Apple 芯片 / arm64 · v1.9.7）
 
-**[下载 macOS v1.9.6（ZIP）](https://github.com/kfanbelinda-commits/luma-todo/releases/download/v1.9.6/Luma-Todo-1.9.6-mac-arm64.zip)** · [查看该版本发布页](https://github.com/kfanbelinda-commits/luma-todo/releases/tag/v1.9.6)
+**[下载 macOS v1.9.7（ZIP）](https://github.com/kfanbelinda-commits/luma-todo/releases/download/v1.9.7/Luma-Todo-1.9.7-mac-arm64.zip)** · [查看该版本发布页](https://github.com/kfanbelinda-commits/luma-todo/releases/tag/v1.9.7)
 
 - 解压后将 `Luma Todo.app` 拖入「应用程序」文件夹。
 - 因当前为个人测试版暂未做苹果公证，首次打开若提示「已损坏」或「无法验证开发者」，在终端运行以下命令后即可正常启动：
@@ -20,9 +20,9 @@
   ```
 - 顶部菜单栏左键点击 Luma 图标可直接弹出窗口，右键可隐藏或退出。
 
-### Windows 版（x64 · v1.9.6）
+### Windows 版（x64 · v1.9.7）
 
-**[下载 Windows v1.9.6 安装程序（EXE）](https://github.com/kfanbelinda-commits/luma-todo/releases/download/v1.9.6/Luma-Todo-Setup-1.9.6.exe)** · [下载 ZIP](https://github.com/kfanbelinda-commits/luma-todo/releases/download/v1.9.6/Luma-Todo-Setup-1.9.6.zip) · [查看该版本发布页](https://github.com/kfanbelinda-commits/luma-todo/releases/tag/v1.9.6)
+**[下载 Windows v1.9.7 安装程序（EXE）](https://github.com/kfanbelinda-commits/luma-todo/releases/download/v1.9.7/Luma-Todo-Setup-1.9.7.exe)** · [下载 ZIP](https://github.com/kfanbelinda-commits/luma-todo/releases/download/v1.9.7/Luma-Todo-Setup-1.9.7.zip) · [查看该版本发布页](https://github.com/kfanbelinda-commits/luma-todo/releases/tag/v1.9.7)
 
 - 下载 EXE 后运行安装；若下载 ZIP，请先解压再运行其中的安装程序。
 - Windows 首次安装可能出现 SmartScreen 提示，因为当前安装包暂未使用代码签名证书。

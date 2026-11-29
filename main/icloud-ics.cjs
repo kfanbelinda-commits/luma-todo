@@ -75,6 +75,17 @@ function scheduleLines(task) {
   };
 }
 
+function notesDecomposition(task, rawLocation = '') {
+  const normalizedNotes = String(task?.notes || '').replace(/\r?\n/g, '\n').trim();
+  if (!normalizedNotes) return { description: '', keepLocation: false };
+  const locPrefix = rawLocation ? `地点：${rawLocation}` : '';
+  if (locPrefix && (normalizedNotes === locPrefix || normalizedNotes.startsWith(locPrefix + '\n'))) {
+    const rest = normalizedNotes.slice(locPrefix.length).replace(/^\n+/, '').trim();
+    return { description: rest, keepLocation: true };
+  }
+  return { description: normalizedNotes, keepLocation: false };
+}
+
 function buildIcloudIcs(task, uid) {
   const updatedAt = Number(task.updatedAt || Date.now());
   const dtstamp = icsStamp(updatedAt);
@@ -87,7 +98,7 @@ function buildIcloudIcs(task, uid) {
     'UID:' + uid,
     'DTSTAMP:' + dtstamp,
     'LAST-MODIFIED:' + dtstamp,
-    summaryLine(task),
+    ...foldIcsLine(summaryLine(task)),
     'X-LUMA-TODO:TRUE',
     'X-LUMA-TASK-ID:' + icsEscapeText(task.id),
     'X-LUMA-ITEM-TYPE:' + (task.itemType === 'event' ? 'event' : 'todo'),
@@ -95,6 +106,10 @@ function buildIcloudIcs(task, uid) {
     'X-LUMA-UPDATED-AT:' + updatedAt,
   ];
 
+  const { description } = notesDecomposition(task, '');
+  if (description) {
+    lines.push(...foldIcsLine('DESCRIPTION:' + icsEscapeText(description)));
+  }
   if (/^#[0-9a-f]{6}$/i.test(task.eventColor || '')) {
     lines.push('X-LUMA-EVENT-COLOR:' + task.eventColor);
   }
@@ -559,6 +574,12 @@ function preserveAppleIcs(task, uid, raw) {
     throw error;
   }
 
+  const rawLines = primaryVeventLines(raw) || [];
+  const rawLocation = unescapeIcsText(icsProperty(rawLines, 'LOCATION')?.value || '').trim();
+  const localNotes = String(task.notes || '').replace(/\r?\n/g, '\n').trim();
+  const baselineNotes = String(baseline.notes || '').replace(/\r?\n/g, '\n').trim();
+  const notesChanged = Object.hasOwn(task, 'notes') && localNotes !== baselineNotes;
+
   const updatedAt = Number(task.updatedAt || Date.now());
   const replacements = new Map([
     ['SUMMARY', summaryLine(task)],
@@ -571,6 +592,14 @@ function preserveAppleIcs(task, uid, raw) {
     ['X-LUMA-UPDATED-AT', 'X-LUMA-UPDATED-AT:' + updatedAt],
     ['X-LUMA-EVENT-COLOR', /^#[0-9a-f]{6}$/i.test(task.eventColor || '') ? 'X-LUMA-EVENT-COLOR:' + task.eventColor : null],
   ]);
+
+  if (notesChanged) {
+    const { description, keepLocation } = notesDecomposition(task, rawLocation);
+    replacements.set('DESCRIPTION', description ? 'DESCRIPTION:' + icsEscapeText(description) : null);
+    if (rawLocation && !keepLocation) {
+      replacements.set('LOCATION', null);
+    }
+  }
 
   if (!analysis.rootProperties.has('UID')) replacements.set('UID', 'UID:' + uid);
   if (scheduleChanged) {

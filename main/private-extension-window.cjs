@@ -24,13 +24,21 @@ const contentSecurityPolicy = [
 ].join('; ');
 
 const luckydayChromeCss = [
-  'html, body { overscroll-behavior: none; }',
+  'html, body { overscroll-behavior: none; font-variant-numeric: tabular-nums; }',
   '.hd { display: flex !important; align-items: center !important; gap: 8px !important; padding: 8px 10px 8px 12px !important; -webkit-app-region: drag; user-select: none; -webkit-user-select: none; }',
   '.hd > h1, .hd > p { display: none !important; }',
-  '.hd .tabs { flex: 1 1 auto !important; min-width: 0 !important; margin-top: 0 !important; -webkit-app-region: no-drag; }',
+  '.hd .tabs { flex: 1 1 auto !important; min-width: 0 !important; margin-top: 0 !important; gap: 4px !important; padding: 3px !important; border-radius: 10px !important; -webkit-app-region: no-drag; }',
+  '.hd .tabs button { border-radius: 7px !important; padding: 7px 8px !important; font-weight: 600 !important; letter-spacing: 1px !important; }',
   '.cal-top, .hour-board, .tabs { user-select: none; -webkit-user-select: none; }',
-  '.luma-luckyday-close { -webkit-app-region: no-drag; flex: 0 0 28px; width: 28px; height: 28px; padding: 0; border: 1px solid rgba(212, 175, 55, 0.24); border-radius: 50%; background: rgba(255, 255, 255, 0.06); color: rgba(212, 175, 55, 0.88); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; font-size: 17px; font-weight: 400; line-height: 1; display: inline-grid; place-items: center; cursor: pointer; transition: background 140ms ease, color 140ms ease, border-color 140ms ease; }',
+  '.luma-luckyday-close { -webkit-app-region: no-drag; flex: 0 0 28px; width: 28px; height: 28px; padding: 0; border: 1px solid rgba(212, 175, 55, 0.24); border-radius: 8px; background: rgba(255, 255, 255, 0.06); color: rgba(212, 175, 55, 0.88); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; font-size: 17px; font-weight: 400; line-height: 1; display: inline-grid; place-items: center; cursor: pointer; transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease; }',
   '.luma-luckyday-close:hover, .luma-luckyday-close:focus-visible { background: rgba(212, 175, 55, 0.20); border-color: rgba(212, 175, 55, 0.48); color: #f8dfa1; outline: none; }',
+  '.card, .calendar { border-radius: 12px !important; }',
+  '.card-title .dot { display: none !important; }',
+  '.method-card, .good-filter, .good-range-row select, .good-result-toggle, .good-day-view { border-radius: 8px !important; font-weight: 600 !important; transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease !important; }',
+  '.summary-calendar-btn { width: 28px !important; height: 28px !important; border-radius: 8px !important; transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease !important; }',
+  '.today-return, .badge, .chip, .good-day-tag, .jishen, .xiongshan, .leiting-jump, .wubuyu-inline { border-radius: 5px !important; font-weight: 600 !important; }',
+  '.cal-greg, .cal-day, .good-finder-title, .good-day-date, .card-title, .detail-title, .hour-result-head .detail-title, .hour-result-head .wangqi, .result-title, .module-name, .sub-label, .hour-title, .section-label, .method-card b, .modal-header h2, .modal-body b, .quick-tongshu-date { font-weight: 600 !important; }',
+  '.lunar-day-tag, .lunar-special-bar .good-day-inline { font-weight: 500 !important; }',
 ].join('\n');
 
 const DEFAULT_MAX_WIDTH = 460;
@@ -174,15 +182,17 @@ function createPrivateExtensionWindows(windowRoot, openCalendarDraft) {
   ipcMain.handle('luckyday:open-calendar-draft', async (event, payload) => {
     const window = windows.get('luckyday')?.window;
     const frame = event.senderFrame;
-    if (!window || event.sender !== window.webContents || frame?.parent
-      || !frame?.url.startsWith(`${scheme}://luckyday/index.html?`)) {
+    const topFrame = frame?.top || frame;
+    if (!window || event.sender !== window.webContents
+      || !frame?.url.startsWith(`${scheme}://luckyday/`)
+      || !topFrame?.url.startsWith(`${scheme}://luckyday/index.html`)) {
       throw new Error('只能从吉课通书窗口添加日程');
     }
     const title = typeof payload?.title === 'string' ? payload.title.trim() : '';
     const notes = typeof payload?.description === 'string' ? payload.description.trim() : '';
     const { start, end } = payload || {};
     if (!title || title.length > 120 || notes.length > 4000 || !Number.isSafeInteger(start)
-      || !Number.isSafeInteger(end) || end - start !== 7200000) {
+      || !Number.isSafeInteger(end) || end <= start || end - start > 86400000) {
       throw new Error('吉课日程内容无效');
     }
     const startTime = localCalendarTime(start);

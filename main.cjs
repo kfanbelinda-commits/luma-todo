@@ -938,15 +938,15 @@ function extensionCalendarSelection(credentials, id) {
   return credentials?.calendars?.some(calendar=>calendar.url === selected) ? selected : '';
 }
 function extensionCalendarStatus(id) {
-  const credentials = DEMO_MODE ? null : loadIcloudCredentials({ allowPrompt: false });
+  const credentials = DEMO_MODE ? null : loadIcloudCredentials();
   return {connected:Boolean(credentials),calendars:(credentials?.calendars || []).map(({url,name})=>({url,name})),selectedCalendarUrl:extensionCalendarSelection(credentials,id)};
 }
 async function refreshExtensionCalendarStatus(id) {
-  const credentials = DEMO_MODE ? null : loadIcloudCredentials({ allowPrompt: false });
+  const credentials = DEMO_MODE ? null : loadIcloudCredentials();
   if (credentials) {
     try {
       const discovery = await discoverIcloudCalendars({email:credentials.email,password:credentials.password});
-      const current = loadIcloudCredentials({ allowPrompt: false });
+      const current = loadIcloudCredentials();
       if (current?.email === credentials.email && current?.password === credentials.password) {
         Object.assign(current,{principalUrl:discovery.principalUrl,calendarHomeUrl:discovery.calendarHomeUrl,calendars:discovery.calendars});
         saveIcloudCredentials(current);
@@ -3210,7 +3210,7 @@ trustedHandle('google:delete-task', (_event, task) => DEMO_MODE ? false : delete
 
 trustedHandle('icloud:status', (_event, unlock) => {
   if (DEMO_MODE) return { connected: false, email: '', calendars: [], demo: true };
-  const credentials = loadIcloudCredentials({ allowPrompt: unlock === true });
+  const credentials = loadIcloudCredentials({ allowPrompt: unlock !== false });
   if (IS_MAC && !credentials && fs.existsSync(icloudCredentialPath())) {
     return { ...publicIcloudStatus(null), needsUnlock: true };
   }
