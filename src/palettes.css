@@ -511,6 +511,14 @@ html[data-palette="dusk"] .opacity-control output {
   line-height: 16px;
   min-height: 21px;
 }
+.calendar-day :is(.day-event.calendar-event-item, .calendar-span-event) {
+  height: 20px;
+  min-height: 20px;
+  padding-block: 0;
+  font-size: 11px;
+  font-weight: 610;
+  line-height: 18px;
+}
 .day-event[hidden] { display: none !important; }
 .day-events {
   align-content: start;

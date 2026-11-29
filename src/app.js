@@ -3158,17 +3158,42 @@ async function disconnectIcloud() {
   }
 }
 
+function isTextEditor(element) {
+  return element?.isContentEditable || element instanceof HTMLTextAreaElement
+    || (element instanceof HTMLInputElement && /^(text|search|email|url|tel|password|number)$/.test(element.type));
+}
+
+function clearTextSelection() {
+  const field = document.activeElement;
+  if (isTextEditor(field) && typeof field.selectionStart === 'number' && field.selectionStart !== field.selectionEnd) {
+    field.setSelectionRange(field.selectionEnd, field.selectionEnd);
+    return true;
+  }
+  const selection = document.getSelection();
+  if (!selection || selection.isCollapsed) return false;
+  selection.removeAllRanges();
+  return true;
+}
+
 function bindEvents() {
   if (isMac) {
     LumaProjectListDrag.bind($('#projectGroups'), { reorderTask, moveTaskToProject, reorderProject, moveTaskToDate });
   }
   document.addEventListener('pointerdown', (event) => {
+    if (!isTextEditor(event.target)) clearTextSelection();
     // Pin owns its own WorkerW detach/topmost transition. Running the generic
     // desktop activation first can reparent the native window during the same
     // pointer gesture and race the Pin click.
     if (event.target.closest('#pinWindowButton')) return;
     window.luma?.activate();
   }, { capture: true });
+  document.addEventListener('selectionchange', () => {
+    if (isTextEditor(document.activeElement)) return;
+    const selection = document.getSelection();
+    if (selection && !selection.isCollapsed && selection.getRangeAt(0).intersectsNode($('#app'))) {
+      selection.removeAllRanges();
+    }
+  });
   document.addEventListener('pointerdown', (event) => {
     if (!activeQuickProjectId || event.target.closest('.project-quick-add, .project-add-task')) return;
     dismissEmptyProjectQuickAdd();
@@ -3452,6 +3477,16 @@ function bindEvents() {
     refreshIcloudConflictButton();
   });
   window.addEventListener('keydown', (event) => {
+    if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === 'a'
+        && !isTextEditor(document.activeElement)) {
+      event.preventDefault();
+      clearTextSelection();
+      return;
+    }
+    if (event.key === 'Escape' && !event.defaultPrevented && clearTextSelection()) {
+      event.preventDefault();
+      return;
+    }
     if (event.ctrlKey && event.altKey && event.shiftKey && event.key.toLowerCase() === 'l') {
       event.preventDefault();
       privateExtensionsRevealed = true;

@@ -42,7 +42,6 @@ html[data-theme="light"][data-palette="warm"] {
   --ll-rule-color: rgba(196, 179, 152, 0.54);
   --ll-notepad-rule: 1px solid var(--ll-rule-color);
   --ll-margin-rule: rgba(177, 97, 74, 0.24);
-  --ll-event-height: 20px;
   --ll-control-line: #94826c;
   --ll-control-paper: #fffaf0;
   --ll-dur-boil: 0.51s;
@@ -560,9 +559,6 @@ html[data-theme="light"][data-palette="warm"] .calendar-panel .calendar-day.sele
 }
 
 /* Single-day and spanning events use the same marker line and type. */
-html[data-theme="light"][data-palette="warm"] .day-spans:empty {
-  display: none;
-}
 html[data-theme="light"][data-palette="warm"] .day-event {
   font-family: var(--ll-hand-font) !important;
 }
@@ -574,15 +570,13 @@ html[data-theme="light"][data-palette="warm"] .day-overflow {
 html[data-theme="light"][data-palette="warm"] :is(.day-event.calendar-event-item, .calendar-span-event) {
   --ll-event-wash: color-mix(in srgb, var(--event-color, #a86948) 25%, #fbf4e6);
   --ll-event-line: color-mix(in srgb, var(--event-color, #a86948) 55%, #a18b72);
-  height: var(--ll-event-height);
-  min-height: var(--ll-event-height);
   padding: 0 6px !important;
   border: 0 !important;
   color: #2a241e !important;
   font-family: var(--ll-hand-font);
   font-size: 11px;
   font-weight: 550;
-  line-height: var(--ll-event-height);
+  line-height: 20px;
   background: var(--ll-event-wash) !important;
   box-shadow: inset 0 1px var(--ll-event-line), inset 0 -1px var(--ll-event-line) !important;
 }
