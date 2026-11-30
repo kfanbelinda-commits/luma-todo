@@ -146,12 +146,21 @@ async function syncCalendar(state, calendar, io, options = {}) {
   state.tasks ??= [];
   state.projects ??= [];
   state.icloudDeletedItems = Array.isArray(state.icloudDeletedItems) ? state.icloudDeletedItems : [];
-  const summary = { created: 0, updated: 0, unchanged: 0, downloaded: 0, deleted: 0, remoteDeleted: 0, conflicts: 0, failed: 0, unreadable: 0, calendarName: calendar.name };
+  const summary = { created: 0, updated: 0, unchanged: 0, downloaded: 0, deleted: 0, remoteDeleted: 0, conflicts: 0, failed: 0, unreadable: 0, unreadableItems: [], calendarName: calendar.name };
   // A structurally incomplete REPORT still aborts. Individual resources that
   // Apple lists but Luma cannot parse are represented explicitly so they can
   // never be mistaken for remote deletion.
   const remotes = await io.list();
-  summary.unreadable = remotes.filter((item) => item?.unreadable).length;
+  options.adoptLinks?.(state, calendar, remotes);
+  const unreadableRemotes = remotes.filter((item) => item?.unreadable);
+  summary.unreadable = unreadableRemotes.length;
+  summary.unreadableItems = unreadableRemotes.map((item) => ({
+    calendarName: String(item.calendarName || calendar.name || '').trim(),
+    title: String(item.title || '').trim(),
+    reason: String(item.readError || 'Apple 日历事项暂无法读取').trim(),
+    uid: String(item.uid || '').trim(),
+    href: String(item.href || '').trim(),
+  }));
   const byHref = new Map(remotes.filter((item) => item?.href).map((item) => [item.href, item]));
   const byUid = new Map(remotes.filter((item) => item?.uid).map((item) => [item.uid, item]));
   const byId = new Map(remotes.filter((item) => item?.lumaTaskId).map((item) => [item.lumaTaskId, item]));

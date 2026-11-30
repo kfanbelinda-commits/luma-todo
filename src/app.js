@@ -53,6 +53,7 @@ const seedState = {
 
 let state = structuredClone(seedState);
 let expanded = false;
+let widgetMode = false;
 let calendarCursor = new Date();
 calendarCursor.setDate(1);
 let taskDateFilter = null;
@@ -138,6 +139,7 @@ function normalizeState(input) {
   input.settings.alwaysOnTop = Boolean(input.settings.alwaysOnTop ?? input.settings.desktopPinned);
   delete input.settings.desktopPinned;
   input.settings.lightMode = Boolean(input.settings.lightMode);
+  input.settings.widgetMode = Boolean(input.settings.widgetMode);
   input.settings.lifeLogEnabled = input.settings.lifeLogEnabled !== false;
   if (typeof LumaAppearance !== 'undefined') Object.assign(input.settings, LumaAppearance.normalize(input.settings));
   else if (input.settings.palette != null) input.settings.palette = String(input.settings.palette);
@@ -1922,11 +1924,119 @@ function bindTimePickers() {
   $('#scheduleDialog')?.addEventListener('close', () => closeTimePickers());
 }
 
+function renderWidget() {
+  const panel = $('#widgetPanel');
+  if (!panel) return;
+  const todayKey = dayOffset(0);
+  const todayDate = fromDateKey(todayKey);
+  const lunar = formatLunarDate(todayDate);
+  const titleEl = $('#widgetDateTitle');
+  const lunarEl = $('#widgetDateLunar');
+  if (titleEl) titleEl.textContent = `${todayDate.getMonth() + 1}月${todayDate.getDate()}日 周${WEEKDAYS[todayDate.getDay()]}`;
+  if (lunarEl) lunarEl.textContent = lunar;
+
+  const scheduleHost = $('#widgetScheduleList');
+  if (scheduleHost) {
+    const schedules = state.tasks
+      .filter((task) => !task.completed && isCalendarEvent(task) && eventCoversDate(task, todayKey))
+      .sort((a, b) => (a.time || '99:99').localeCompare(b.time || '99:99'));
+    scheduleHost.innerHTML = '';
+    if (!schedules.length) {
+      scheduleHost.innerHTML = '<p class="widget-empty">今日暂无日程</p>';
+    } else {
+      schedules.forEach((task) => {
+        const row = document.createElement('button');
+        row.type = 'button';
+        row.className = 'widget-schedule-row';
+        row.style.setProperty('--event-color', eventColorFor(task));
+        row.innerHTML = `<span class="widget-schedule-time">${escapeAttribute(task.time || '全天')}</span><span class="widget-schedule-title">${escapeAttribute(task.title)}</span><span class="widget-schedule-dot" aria-hidden="true"></span>`;
+        row.title = `${task.title} · 点击在完整日历中查看`;
+        row.addEventListener('click', async () => {
+          await setWidgetMode(false);
+          if (!expanded) await toggleExpanded(true);
+          openCalendarDetail(todayKey);
+        });
+        scheduleHost.appendChild(row);
+      });
+    }
+  }
+
+  const todoHost = $('#widgetTodoList');
+  if (todoHost) {
+    const activeTodos = state.tasks
+      .filter((task) => !isCalendarEvent(task) && !task.completed && (!task.dueDate || task.dueDate <= todayKey))
+      .sort((a, b) => {
+        const aDue = a.dueDate || '9999-99-99';
+        const bDue = b.dueDate || '9999-99-99';
+        if (aDue !== bDue) return aDue.localeCompare(bDue);
+        return taskSort(a, b);
+      });
+    const doneTodayTodos = state.tasks
+      .filter((task) => !isCalendarEvent(task) && task.completed && (task.completedDate === todayKey || task.dueDate === todayKey))
+      .sort((a, b) => Number(b.updatedAt || 0) - Number(a.updatedAt || 0));
+    const items = [...activeTodos, ...doneTodayTodos];
+    todoHost.innerHTML = '';
+    if (!items.length) {
+      todoHost.innerHTML = '<p class="widget-empty">今日待办已清空</p>';
+    } else {
+      items.forEach((task) => {
+        const project = projectById(task.projectId);
+        const pendingCompletion = isTaskPendingCompletion(task.id);
+        const visuallyDone = task.completed || pendingCompletion;
+        const row = document.createElement('div');
+        row.className = `widget-todo-row${visuallyDone ? ' is-done' : ''}`;
+        row.style.setProperty('--task-color', project.color);
+        const overdue = !visuallyDone && task.dueDate && task.dueDate < todayKey;
+        const metaText = overdue ? formatShortDate(task.dueDate) : (task.time || '');
+        row.innerHTML = `<button class="widget-todo-check" type="button" aria-label="${visuallyDone ? '恢复' : '完成'} ${escapeAttribute(task.title)}"></button><span class="widget-todo-title">${escapeAttribute(task.title)}</span>${metaText ? `<span class="widget-todo-meta${overdue ? ' is-overdue' : ''}">${escapeAttribute(metaText)}</span>` : '<span></span>'}`;
+        row.querySelector('.widget-todo-check').addEventListener('click', (event) => {
+          event.stopPropagation();
+          toggleTask(task.id);
+        });
+        todoHost.appendChild(row);
+      });
+    }
+  }
+}
+
+async function setWidgetMode(enabled, { save = true, syncWindow = true } = {}) {
+  const next = Boolean(enabled);
+  widgetMode = next;
+  state.settings.widgetMode = next;
+  if (next) {
+    expanded = false;
+    calendarDetailDate = null;
+    window.LumaExtensions?.closeWindow?.();
+    const settingsDlg = $('#settingsDialog');
+    if (settingsDlg?.open) settingsDlg.close();
+  }
+  const appEl = $('#app');
+  const panel = $('#widgetPanel');
+  appEl?.classList.toggle('widget-mode', next);
+  if (next) appEl?.classList.remove('expanded');
+  document.documentElement.dataset.widget = next ? 'true' : 'false';
+  if (panel) {
+    panel.hidden = !next;
+    panel.setAttribute('aria-hidden', String(!next));
+  }
+  const btn = $('#widgetModeButton');
+  if (btn) {
+    btn.classList.toggle('active', next);
+    btn.setAttribute('aria-pressed', String(next));
+  }
+  const toggle = $('#widgetModeToggle');
+  if (toggle) toggle.checked = next;
+  if (syncWindow) await window.luma?.setWidgetMode?.(next);
+  if (save) await persist({ scheduleReminders: false, scheduleIcloud: false });
+  render();
+}
+
 function render() {
   renderHeader();
   renderProjects();
   renderCalendar();
   renderCalendarDetail();
+  renderWidget();
 }
 
 async function addTaskToProject(projectId, input) {
@@ -2004,6 +2114,7 @@ function renderTaskCompletionChange(id, preserveCalendar = false) {
   renderProjects();
   syncCalendarTodoCompletionUi(id);
   renderCalendarDetail();
+  renderWidget();
 }
 
 async function finalizeTaskCompletion(id, { preserveCalendar = false } = {}) {
@@ -2818,24 +2929,83 @@ async function cleanupGoogleCalendarResidue() {
 
 
 let icloudNeedsUnlock = false;
+let usingSystemCalendar = false;
+let systemCalendarItems = [];
+let systemCalendarExtraUrls = [];
+
+function renderSystemCalendarExtras() {
+  const host = $('#systemCalendarExtras');
+  const list = $('#systemCalendarExtraList');
+  if (!host || !list) return;
+  const primaryUrl = $('#icloudCalendarSelect')?.value || '';
+  const others = usingSystemCalendar && icloudConnectedSession && primaryUrl
+    ? systemCalendarItems.filter((calendar) => calendar.url !== primaryUrl)
+    : [];
+  if (!others.length) {
+    host.hidden = true;
+    if (typeof list.replaceChildren === 'function') list.replaceChildren();
+    return;
+  }
+  host.hidden = false;
+  const selectedSet = new Set(systemCalendarExtraUrls);
+  if (typeof document === 'undefined' || typeof document.createElement !== 'function' || typeof list.replaceChildren !== 'function') return;
+  list.replaceChildren(...others.map((calendar) => {
+    const label = document.createElement('label');
+    label.className = 'system-calendar-extra-item';
+    const checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
+    checkbox.value = calendar.url;
+    checkbox.checked = selectedSet.has(calendar.url);
+    checkbox.addEventListener('change', async () => {
+      const nextExtras = [...list.querySelectorAll('input[type="checkbox"]:checked')].map((el) => el.value);
+      systemCalendarExtraUrls = nextExtras;
+      try {
+        const updated = await window.luma.systemCalendarSelect({ url: primaryUrl, extraUrls: nextExtras });
+        if (updated) renderIcloudStatus(updated);
+        scheduleIcloudSync(1200);
+      } catch (error) {
+        await refreshIcloudStatus();
+        $('#icloudNote').textContent = googleErrorMessage(error);
+      }
+    });
+    const text = document.createElement('span');
+    text.textContent = calendar.name || '未命名日历';
+    label.title = calendar.name || '未命名日历';
+    label.append(checkbox, text);
+    return label;
+  }));
+}
 
 function renderIcloudStatus(status) {
+  usingSystemCalendar = status?.systemCalendar === true;
   const connected = Boolean(status && status.connected);
   icloudNeedsUnlock = status?.needsUnlock === true;
   const calendars = Array.isArray(status && status.calendars) ? status.calendars : [];
+  systemCalendarItems = usingSystemCalendar && connected ? calendars : [];
+  systemCalendarExtraUrls = usingSystemCalendar && connected && Array.isArray(status?.extraCalendarUrls)
+    ? [...status.extraCalendarUrls]
+    : [];
   const credentialPanel = $('#icloudCredentialPanel');
   const calendarPanel = $('#icloudCalendarPanel');
   const calendarSelect = $('#icloudCalendarSelect');
   const connectButton = $('#connectIcloud');
 
-  $('#icloudStatusText').textContent = connected
+  const systemButton = $('#useSystemCalendar');
+  if (systemButton) {
+    systemButton.hidden = !(status?.systemAvailable || (usingSystemCalendar && !status.granted));
+    systemButton.textContent = usingSystemCalendar ? '重新授权' : '使用系统日历';
+  }
+  $('#icloudStatusText').textContent = usingSystemCalendar
+    ? (connected ? '已连接系统日历' : '日历访问未授权')
+    : connected
     ? '已连接'
     : (icloudNeedsUnlock ? '已保存连接' : status?.demo ? '演示模式' : '未连接');
 
-  connectButton.hidden = false;
+  connectButton.hidden = usingSystemCalendar && !connected;
   connectButton.textContent = connected ? '同步' : icloudNeedsUnlock ? '读取连接' : '连接';
-  $('#disconnectIcloud').hidden = !connected && !icloudNeedsUnlock;
-  credentialPanel.hidden = connected || icloudNeedsUnlock;
+  $('#disconnectIcloud').hidden = !usingSystemCalendar && !connected && !icloudNeedsUnlock;
+  $('#disconnectIcloud').textContent = usingSystemCalendar ? '退出系统日历' : '断开';
+  credentialPanel.hidden = usingSystemCalendar || connected || icloudNeedsUnlock;
   calendarPanel.hidden = !connected;
 
   if (icloudNeedsUnlock) {
@@ -2861,7 +3031,9 @@ function renderIcloudStatus(status) {
 
     connectButton.disabled = false;
     icloudConnectedSession = true;
-    $('#icloudNote').textContent = calendarSelect.value ? '' : '请先选择同步日历。';
+    $('#icloudNote').textContent = calendarSelect.value ? '' : usingSystemCalendar
+      ? (calendars.length ? '请选择主写入日历；下方可勾选同时同步的其他日历。' : '没有可写的系统日历。')
+      : '请先选择同步日历。';
   } else if (status && status.demo) {
     icloudConnectedSession = false;
     $('#icloudNote').textContent = '演示模式无法连接 iCloud。';
@@ -2873,6 +3045,7 @@ function renderIcloudStatus(status) {
     connectButton.disabled = false;
     calendarSelect.innerHTML = '<option value="">选择 iCloud 日历…</option>';
   }
+  renderSystemCalendarExtras();
 }
 
 async function refreshIcloudStatus() {
@@ -3041,6 +3214,38 @@ let icloudRequestInFlight = false;
 let icloudSyncTimer = null;
 let icloudSyncPending = false;
 let lastIcloudSyncAt = 0;
+let lastIcloudUnreadableItems = [];
+
+function renderIcloudSkippedItems(items = lastIcloudUnreadableItems) {
+  lastIcloudUnreadableItems = Array.isArray(items) ? items : [];
+  const details = $('#icloudSkipped');
+  const summaryEl = $('#icloudSkippedSummary');
+  const listEl = $('#icloudSkippedList');
+  if (!details || !listEl) return;
+  if (!lastIcloudUnreadableItems.length) {
+    details.hidden = true;
+    details.open = false;
+    if (typeof listEl.replaceChildren === 'function') listEl.replaceChildren();
+    return;
+  }
+  details.hidden = false;
+  if (summaryEl) summaryEl.textContent = `查看跳过事项明细（${lastIcloudUnreadableItems.length}）`;
+  if (typeof document === 'undefined' || typeof document.createElement !== 'function' || typeof listEl.replaceChildren !== 'function') return;
+  listEl.replaceChildren(...lastIcloudUnreadableItems.map((item) => {
+    const row = document.createElement('li');
+    const calName = String(item?.calendarName || '').trim();
+    const rawHref = String(item?.href || '').trim();
+    let hrefTail = '';
+    if (rawHref) {
+      try { hrefTail = decodeURIComponent(rawHref.split('/').pop() || ''); }
+      catch { hrefTail = rawHref.split('/').pop() || ''; }
+    }
+    const title = String(item?.title || '').trim() || String(item?.uid || '').trim() || hrefTail || '未命名日程';
+    const reason = String(item?.reason || '').trim() || 'Apple 暂无法读取';
+    row.textContent = (calName ? `[${calName}] ` : '') + `${title}：${reason}`;
+    return row;
+  }));
+}
 
 function scheduleIcloudSync(delay = 2500) {
   const locked = typeof icloudNeedsUnlock !== 'undefined' && icloudNeedsUnlock;
@@ -3086,6 +3291,7 @@ async function syncIcloud({ manual = true } = {}) {
     await persist({ scheduleIcloud: false });
     render();
     const summary = result.summary || {};
+    renderIcloudSkippedItems(Array.isArray(summary.unreadableItems) ? summary.unreadableItems : []);
     const calendarCountNote = summary.syncedCalendars > 1 ? `（${summary.syncedCalendars} 个日历）` : '';
     const macEnv = typeof isMac !== 'undefined' && isMac;
     const mirrorTail = !macEnv && summary.mirroredTodos ? ` · 待办镜像 ${summary.mirroredTodos} 项` : '';
@@ -3094,7 +3300,7 @@ async function syncIcloud({ manual = true } = {}) {
     const deleted = summary.deleted || 0;
     const remoteDeleted = summary.remoteDeleted || 0;
     const changedCount = downloaded + uploaded + deleted + remoteDeleted;
-    if (manual || changedCount || summary.failed || summary.conflicts) {
+    if (manual || changedCount || summary.failed || summary.conflicts || summary.unreadable) {
       const changeParts = [];
       if (downloaded) changeParts.push(`下载 ${downloaded}`);
       if (uploaded) changeParts.push(`上传 ${uploaded}`);
@@ -3170,6 +3376,7 @@ async function disconnectIcloud() {
   try {
     const status = await window.luma?.icloudDisconnect();
     renderIcloudStatus(status);
+    renderIcloudSkippedItems([]);
     $('#icloudEmail').value = '';
     $('#icloudPassword').value = '';
     $('#icloudNote').textContent = '已断开 iCloud；Luma 本地日程不会被删除。';
@@ -3241,6 +3448,15 @@ function bindEvents() {
   $('#addTask')?.addEventListener('click', addTask);
   $('#quickInput').addEventListener('keydown', (event) => { if (event.key === 'Enter') addTask(); });
   $('#dateSummary').addEventListener('click', () => toggleExpanded());
+  $('#widgetModeButton')?.addEventListener('click', () => setWidgetMode(!widgetMode));
+  $('#widgetExitButton')?.addEventListener('click', () => setWidgetMode(false));
+  $('#widgetQuickInput')?.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      addTaskToProject('inbox', event.currentTarget);
+    }
+  });
+  window.luma?.onToggleWidgetMode?.(() => { void setWidgetMode(!widgetMode); });
   $('#pinWindowButton').addEventListener('click', toggleAlwaysOnTop);
   ['#hideButton', '#macHideButton', '#calendarHideButton'].forEach((selector) => {
     $(selector)?.addEventListener('click', () => window.luma?.hide());
@@ -3409,6 +3625,8 @@ function bindEvents() {
   $('#settingsButton').addEventListener('click', async () => {
     $('#autoStartToggle').checked = await window.luma?.getAutoStart();
     $('#lightModeToggle').checked = Boolean(state.settings.lightMode);
+    const widgetToggle = $('#widgetModeToggle');
+    if (widgetToggle) widgetToggle.checked = Boolean(widgetMode);
     applyLifeLogEnabled(state.settings.lifeLogEnabled);
     applyPanelOpacity(state.settings.panelOpacity);
     openSettingsDialog();
@@ -3459,6 +3677,9 @@ function bindEvents() {
     state.settings.lightMode = applyColorMode(event.target.checked);
     await persist();
   });
+  $('#widgetModeToggle')?.addEventListener('change', async (event) => {
+    await setWidgetMode(event.target.checked);
+  });
   $('#lifeLogEnabledToggle')?.addEventListener('change', async (event) => {
     state.settings.lifeLogEnabled = applyLifeLogEnabled(event.target.checked);
     await persist({ scheduleReminders: false, scheduleIcloud: false });
@@ -3492,10 +3713,27 @@ function bindEvents() {
     $('#cleanupGoogleCalendarResidue').addEventListener('click', cleanupGoogleCalendarResidue);
     $('#resolveGoogleConflicts').addEventListener('click', showGoogleConflict);
   }
+  $('#useSystemCalendar')?.addEventListener('click', async (event) => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    try {
+      renderIcloudStatus(await window.luma.systemCalendarConnect());
+    } catch (error) { $('#icloudNote').textContent = googleErrorMessage(error); }
+    finally { button.disabled = false; }
+  });
   $('#connectIcloud').addEventListener('click', connectOrSyncIcloud);
   $('#disconnectIcloud').addEventListener('click', disconnectIcloud);
   $('#resolveIcloudConflicts').addEventListener('click', showIcloudConflict);
-  $('#icloudCalendarSelect').addEventListener('change', (event) => {
+  $('#icloudCalendarSelect').addEventListener('change', async (event) => {
+    if (usingSystemCalendar) {
+      const nextPrimary = event.target.value;
+      const nextExtras = systemCalendarExtraUrls.filter((u) => u !== nextPrimary);
+      try {
+        const updated = await window.luma.systemCalendarSelect({ url: nextPrimary, extraUrls: nextExtras });
+        if (updated) renderIcloudStatus(updated);
+        if (nextPrimary) scheduleIcloudSync(1200);
+      } catch (error) { await refreshIcloudStatus(); $('#icloudNote').textContent = googleErrorMessage(error); return; }
+    }
     if (!icloudRequestInFlight) $('#icloudNote').textContent = event.target.value ? '' : '请先选择同步日历。';
     refreshIcloudConflictButton();
   });
@@ -3552,6 +3790,9 @@ async function init() {
   bindTimePickers();
   renderColorChoices();
   render();
+  if (state.settings.widgetMode) {
+    await setWidgetMode(true, { save: false, syncWindow: true });
+  }
   await Promise.all([refreshGoogleStatus(), refreshIcloudStatus(), refreshPrivateExtensionStatus(), refreshReminderSettings().catch(console.warn)]);
   scheduleReminderSync(0);
   scheduleIcloudSync(800);

@@ -40,4 +40,4 @@ async function select(id) {
 const read = (list) => exchange('read', { list });
 const write = async (list, changes) => (await exchange('write', { list, changes })).results;
 
-module.exports = { status, select, read, write };
+module.exports = { status, select, read, write, exchange, supported: () => Boolean(binding()) };

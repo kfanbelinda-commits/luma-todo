@@ -290,12 +290,19 @@ test('unreadable Apple resource never confirms a pending local deletion', async 
 });
 
 test('unreadable unlinked Apple resource is skipped instead of imported', async () => {
-  const unreadable = { href: calendar.url + 'odd.ics', uid: 'odd@apple', unreadable: true, readError: 'unsupported Apple event' };
+  const unreadable = { href: calendar.url + 'odd.ics', uid: 'odd@apple', title: '奇异日程', calendarName: '工作', unreadable: true, readError: '缺少开始时间（DTSTART）' };
   const h = harness([], [unreadable]);
   const { summary } = await h.run();
   assert.equal(h.state.tasks.length, 0);
   assert.equal(summary.downloaded, 0);
   assert.equal(summary.unreadable, 1);
+  assert.deepEqual(summary.unreadableItems, [{
+    calendarName: '工作',
+    title: '奇异日程',
+    reason: '缺少开始时间（DTSTART）',
+    uid: 'odd@apple',
+    href: calendar.url + 'odd.ics',
+  }]);
 });
 
 test('list failure makes no changes or deletion calls', async () => {

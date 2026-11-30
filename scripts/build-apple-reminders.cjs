@@ -17,7 +17,7 @@ function build(arch) {
     '-arch', architectures[arch], '-mmacosx-version-min=14.0', '-O2',
     '-fobjc-arc', '-fblocks', '-bundle', '-Wl,-undefined,dynamic_lookup',
     '-I', includeDir, '-framework', 'Foundation', '-framework', 'EventKit',
-    path.join(source, 'apple-reminders.m'), '-o', path.join(destination, 'apple-reminders.node'),
+    path.join(source, 'apple-reminders.m'), path.join(source, 'apple-events.m'), '-o', path.join(destination, 'apple-reminders.node'),
   ], { stdio: 'inherit' });
   if (result.error) throw result.error;
   if (result.status !== 0) throw new Error('Unable to compile Apple Reminders. Install the Xcode Command Line Tools.');

@@ -310,6 +310,30 @@ function parseIcloudEventIdentity(ics) {
   };
 }
 
+function diagnoseUnreadableIcloudEvent(ics) {
+  const raw = String(ics || '').trim();
+  if (!raw) return 'Apple 返回空内容';
+  const lines = primaryVeventLines(raw);
+  if (!lines) {
+    const compMatch = raw.match(/BEGIN:(VTODO|VJOURNAL|VFREEBUSY|VALARM)\b/i);
+    if (compMatch) return `非日程组件（${compMatch[1].toUpperCase()}）`;
+    return '缺少完整 VEVENT 日程块';
+  }
+  const uid = unescapeIcsText(icsProperty(lines, 'UID')?.value || '').trim();
+  if (!uid) return '缺少 UID';
+  const dtstartProp = icsProperty(lines, 'DTSTART');
+  if (!dtstartProp || !String(dtstartProp.value || '').trim()) {
+    const status = String(icsProperty(lines, 'STATUS')?.value || '').trim().toUpperCase();
+    return status === 'CANCELLED' ? '已取消且缺少开始时间（DTSTART）' : '缺少开始时间（DTSTART）';
+  }
+  const tzOffsets = parseVtimezoneOffsets(raw);
+  if (!parseIcsDateProperty(dtstartProp, tzOffsets)) {
+    const sample = String(dtstartProp.value || '').trim().slice(0, 32);
+    return `开始时间格式暂不支持（${sample}）`;
+  }
+  return 'Apple 日历事项格式暂不支持';
+}
+
 function parseIcloudEvent(ics, href, etag, calendar) {
   const lines = primaryVeventLines(ics);
   if (!lines) return null;
@@ -619,4 +643,5 @@ module.exports = {
   taskToIcloudIcs,
   parseIcloudEvent,
   parseIcloudEventIdentity,
+  diagnoseUnreadableIcloudEvent,
 };

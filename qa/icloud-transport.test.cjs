@@ -4,11 +4,11 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const path = require('node:path');
-const { parseIcloudEvent, parseIcloudEventIdentity, taskToIcloudIcs } = require('../main/icloud-ics.cjs');
+const { parseIcloudEvent, parseIcloudEventIdentity, diagnoseUnreadableIcloudEvent, taskToIcloudIcs } = require('../main/icloud-ics.cjs');
 const source = fs.readFileSync(path.join(__dirname, '../main.cjs'), 'utf8');
 // Exercise the actual main-process transport functions with an isolated fetch.
 function transport(fetch) {
-  const context = vm.createContext({ fetch, URL, Buffer, parseIcloudEvent, parseIcloudEventIdentity });
+  const context = vm.createContext({ fetch, URL, Buffer, parseIcloudEvent, parseIcloudEventIdentity, diagnoseUnreadableIcloudEvent });
   const xml = source.slice(source.indexOf('function decodeXmlText('), source.indexOf('async function', source.indexOf('function resolveCaldavHref(')));
   const helpers = source.slice(source.indexOf('function ensureCalendarUrl('), source.indexOf('async function putIcloudEvent('));
   const writeAndList = source.slice(source.indexOf('async function putIcloudEvent('), source.indexOf('function ensureAppleCalendarProject('));
@@ -80,6 +80,8 @@ test('REPORT retries one unreadable item with GET and keeps the rest usable', as
   assert.equal(list[0].title, 'Valid');
   assert.equal(list[1].unreadable, true);
   assert.equal(list[1].uid, 'broken@apple');
+  assert.equal(list[1].title, 'Broken Apple item');
+  assert.equal(list[1].readError, '已取消且缺少开始时间（DTSTART）');
   assert.equal(list[1].href, calendar.url + 'broken.ics');
   assert.deepEqual(methods.map((item) => item[0]), ['REPORT', 'GET']);
 });

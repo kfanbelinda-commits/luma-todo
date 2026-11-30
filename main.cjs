@@ -1,5 +1,5 @@
 const { app, BrowserWindow, Tray, Menu, ipcMain, dialog, screen, nativeImage, safeStorage, shell } = require('electron');
-const { taskToIcloudIcs, parseIcloudEvent, parseIcloudEventIdentity } = require('./main/icloud-ics.cjs');
+const { taskToIcloudIcs, parseIcloudEvent, parseIcloudEventIdentity, diagnoseUnreadableIcloudEvent } = require('./main/icloud-ics.cjs');
 const { syncCalendar } = require('./main/icloud-sync.cjs');
 const { backupBeforeIcloudSync } = require('./main/icloud-backup.cjs');
 const {
@@ -18,6 +18,7 @@ const { createPrivateExtensionManager, isIsoDateKey } = require('./main/private-
 const { createPrivateExtensionWindows } = require('./main/private-extension-window.cjs');
 const { createMacGithubUpdater, readPublishRepo } = require('./main/mac-github-updater.cjs');
 const { syncExtensionEvents, isExtensionEvent } = require('./main/extension-calendar.cjs');
+const systemCalendar = require('./main/system-calendar.cjs');
 const appleReminders = require('./main/apple-reminders-native.cjs');
 const { syncReminders } = require('./main/apple-reminders-sync.cjs');
 const path = require('path');
@@ -54,15 +55,19 @@ if (DEMO_MODE && process.env.LUMA_DEMO_DATA_DIR) {
 
 const COMPACT = { width: 410, height: 550 };
 const EXPANDED = { width: 1040, height: 660 };
+const WIDGET = { width: 296, height: 410 };
 let mainWindow;
 let tray;
 let isExpanded = false;
+let isWidgetMode = false;
 let resizeSession = null;
 let compactBounds = null;
 let expandedBounds = null;
+let widgetBounds = null;
 let expandedCalendarWidth = null;
 let compactDisplayState = null;
 let expandedDisplayState = null;
+let widgetDisplayState = null;
 let updateCheckTimer = null;
 let autoUpdaterRef = null;
 let macUpdaterRef = null;
@@ -839,7 +844,12 @@ async function getIcloudEvent(resourceUrl, credentials, calendar, options = {}) 
   const etag = response.headers.get('etag') || '';
   const remote = parseIcloudEvent(ics, resourceUrl, etag, calendar);
   if (!remote) {
-    if (options.allowUnreadable) return unreadableIcloudEvent(ics, resourceUrl, etag, calendar, 'Apple 日历事项格式暂不支持');
+    if (options.allowUnreadable) {
+      const reason = typeof diagnoseUnreadableIcloudEvent === 'function'
+        ? diagnoseUnreadableIcloudEvent(ics)
+        : 'Apple 日历事项格式暂不支持';
+      return unreadableIcloudEvent(ics, resourceUrl, etag, calendar, reason);
+    }
     throw new Error('iCloud 事项无法解析，暂未修改');
   }
   return remote;
@@ -882,6 +892,7 @@ async function syncIcloudEvents(state, calendarUrl) {
   const result = await syncCalendar(state, calendar, makeIo(calendar), {
     allowUnlinkedUpload: true,
     allowTodoMirror: !IS_MAC,
+    adoptLinks: IS_MAC ? systemCalendar.adoptLinks : undefined,
   });
 
   const excludedUrls = new Set([
@@ -906,11 +917,18 @@ async function syncIcloudEvents(state, calendarUrl) {
       const sub = await syncCalendar(workingState, companion, makeIo(companion), {
         allowUnlinkedUpload: false,
         allowTodoMirror: false,
+        adoptLinks: IS_MAC ? systemCalendar.adoptLinks : undefined,
       });
       workingState = sub.state;
       syncedCalendars += 1;
       for (const key of ['created', 'updated', 'unchanged', 'downloaded', 'deleted', 'remoteDeleted', 'conflicts', 'failed', 'unreadable']) {
         result.summary[key] = (result.summary[key] || 0) + (sub.summary?.[key] || 0);
+      }
+      if (Array.isArray(sub.summary?.unreadableItems) && sub.summary.unreadableItems.length) {
+        result.summary.unreadableItems = [
+          ...(Array.isArray(result.summary.unreadableItems) ? result.summary.unreadableItems : []),
+          ...sub.summary.unreadableItems,
+        ];
       }
     } catch {
       workingState = snapshotBefore;
@@ -2348,7 +2366,10 @@ function saveWindowState() {
   if (!mainWindow || mainWindow.isDestroyed()) return;
   const current = mainWindow.getBounds();
   const displayState = displayStateForBounds(current);
-  if (isExpanded) {
+  if (isWidgetMode) {
+    widgetBounds = current;
+    widgetDisplayState = displayState;
+  } else if (isExpanded) {
     expandedBounds = current;
     expandedDisplayState = displayState;
     const refCompactW = compactBounds?.width || COMPACT.width;
@@ -2363,9 +2384,11 @@ function saveWindowState() {
   fs.writeFileSync(windowStatePath(), JSON.stringify({
     compactBounds,
     expandedBounds,
+    widgetBounds,
     expandedCalendarWidth,
     compactDisplayState,
     expandedDisplayState,
+    widgetDisplayState,
   }, null, 2), 'utf8');
 }
 
@@ -2426,6 +2449,10 @@ function windowPosition(size, savedBounds = null, savedDisplayState = null) {
 }
 
 function updateWindowZoom() {
+  if (isWidgetMode) {
+    if (Math.abs(mainWindow.webContents.getZoomFactor() - 1) > .001) mainWindow.webContents.setZoomFactor(1);
+    return;
+  }
   const { width, height } = mainWindow.getContentBounds();
   const referenceWidth = isExpanded ? EXPANDED.width : COMPACT.width;
   const factor = Math.max(.8, Math.min(1, width / referenceWidth, height / COMPACT.height));
@@ -2444,6 +2471,7 @@ function createWindow() {
   isPinnedAlwaysOnTop = startupAlwaysOnTop;
   compactBounds = savedState.compactBounds || null;
   expandedBounds = savedState.expandedBounds || null;
+  widgetBounds = savedState.widgetBounds || null;
   expandedCalendarWidth = Number.isFinite(Number(savedState.expandedCalendarWidth)) && Number(savedState.expandedCalendarWidth) >= 440
     ? Math.round(Number(savedState.expandedCalendarWidth))
     : (expandedBounds && compactBounds && expandedBounds.width > compactBounds.width + 300
@@ -2451,6 +2479,7 @@ function createWindow() {
       : null);
   compactDisplayState = savedState.compactDisplayState || null;
   expandedDisplayState = savedState.expandedDisplayState || null;
+  widgetDisplayState = savedState.widgetDisplayState || null;
   const initialSize = compactBounds
     ? { width: Math.max(330, compactBounds.width), height: Math.max(420, compactBounds.height) }
     : COMPACT;
@@ -2632,6 +2661,7 @@ function createTray() {
   tray.setToolTip('Luma Todo');
   const trayMenu = Menu.buildFromTemplate([
     { label: '显示 Luma Todo', click: () => { revealMainWindow(); } },
+    { label: '切换桌面便签模式', click: () => { revealMainWindow(); mainWindow?.webContents?.send('window:toggle-widget-mode'); } },
     ...(IS_MAC ? [{ label: '隐藏 Luma Todo', click: () => { closeToPreference(); } }] : []),
     { type: 'separator' },
     { label: '退出', click: () => { app.isQuitting = true; app.quit(); } },
@@ -2974,6 +3004,50 @@ trustedHandle('window:set-expanded', (_event, payload) => {
   return mainWindow.getBounds();
 });
 
+trustedHandle('window:set-widget-mode', (_event, enabled) => {
+  const nextWidget = Boolean(enabled);
+  if (!mainWindow || mainWindow.isDestroyed()) return { enabled: false };
+  const current = mainWindow.getBounds();
+  const displayState = displayStateForBounds(current);
+  if (isWidgetMode) {
+    widgetBounds = current;
+    widgetDisplayState = displayState;
+  } else if (isExpanded) {
+    expandedBounds = current;
+    expandedDisplayState = displayState;
+  } else {
+    compactBounds = current;
+    compactDisplayState = displayState;
+  }
+  isWidgetMode = nextWidget;
+  if (isWidgetMode) {
+    isExpanded = false;
+    privateExtensionWindows.hideAll();
+    const size = widgetBounds
+      ? { width: Math.max(248, widgetBounds.width), height: Math.max(280, widgetBounds.height) }
+      : WIDGET;
+    const area = screen.getDisplayMatching(current).workArea;
+    const pos = widgetBounds
+      ? windowPosition(size, widgetBounds, widgetDisplayState)
+      : { x: Math.round(area.x + area.width - size.width - 24), y: Math.round(area.y + 28) };
+    mainWindow.setMinimumSize(248, 280);
+    mainWindow.setBounds({ ...pos, ...size }, false);
+    if (IS_MAC) mainWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: false });
+  } else {
+    if (IS_MAC) mainWindow.setVisibleOnAllWorkspaces(false);
+    const size = compactBounds
+      ? { width: Math.max(330, compactBounds.width), height: Math.max(420, compactBounds.height) }
+      : COMPACT;
+    const pos = windowPosition(size, compactBounds, compactDisplayState);
+    mainWindow.setMinimumSize(330, 420);
+    mainWindow.setBounds({ ...pos, ...size }, false);
+  }
+  updateWindowZoom();
+  mainWindow.webContents.invalidate();
+  saveWindowState();
+  return { enabled: isWidgetMode, bounds: mainWindow.getBounds() };
+});
+
 trustedHandle('window:set-always-on-top', async (_event, enabled) => {
   return setPinnedState(enabled);
 });
@@ -2989,8 +3063,8 @@ function applyWindowResize({ edge, origin, bounds }, cursor) {
   const dx = cursor.x - origin.x;
   const dy = cursor.y - origin.y;
   const area = screen.getDisplayMatching(bounds).workArea;
-  const minWidth = isExpanded ? 760 : 330;
-  const minHeight = 420;
+  const minWidth = isWidgetMode ? 248 : (isExpanded ? 760 : 330);
+  const minHeight = isWidgetMode ? 280 : 420;
   const next = { ...bounds };
 
   if (edge.includes('e')) next.width = Math.max(minWidth, Math.min(area.x + area.width - bounds.x, bounds.width + dx));
@@ -3208,16 +3282,69 @@ trustedHandle('google:sync', async (_event, payload) => {
 trustedHandle('google:delete-task', (_event, task) => DEMO_MODE ? false : deleteGoogleTask(task));
 
 
+function systemCalendarStatus(selection, authorize = false) {
+  return systemCalendar.status(appleReminders.exchange, selection, authorize);
+}
+
+let calendarConnectionChanging = false;
+async function changeCalendarConnection(change) {
+  if (icloudSyncInFlight || calendarConnectionChanging) throw new Error('请等待当前日历操作完成');
+  calendarConnectionChanging = true;
+  try { return await change(); } finally { calendarConnectionChanging = false; }
+}
+
+if (IS_MAC) {
+  trustedHandle('system-calendar:connect', () => changeCalendarConnection(async () => {
+    if (DEMO_MODE || !appleReminders.supported()) throw new Error('此环境无法访问系统日历');
+    const previous = localData.systemCalendar();
+    const status = await systemCalendarStatus(previous, true);
+    if (!status.granted) throw new Error('系统未授予日历完全访问权限（' + status.authorization + '）。请检查系统设置 → 隐私与安全性 → 日历。');
+    localData.configure({ systemCalendar: previous || { id: '', extraIds: [] } });
+    return status;
+  }));
+  trustedHandle('system-calendar:select', (_event, payload) => changeCalendarConnection(async () => {
+    const previous = localData.systemCalendar();
+    if (DEMO_MODE || !previous) throw new Error('请先授权使用系统日历');
+    const isString = typeof payload === 'string';
+    const isObject = Boolean(payload && typeof payload === 'object');
+    if (!isString && !isObject) throw new Error('所选日历参数无效');
+    const info = await appleReminders.exchange('events-status');
+    if (!info.granted) throw new Error('系统日历授权已失效，请重新授权');
+    const byUrl = new Map(info.calendars.map((c) => [systemCalendar.calendarUrl(c.id), c]));
+
+    const rawPrimaryUrl = isString
+      ? payload
+      : (typeof payload.url === 'string' ? payload.url : (previous.id ? systemCalendar.calendarUrl(previous.id) : ''));
+    const primaryCal = rawPrimaryUrl ? byUrl.get(rawPrimaryUrl) : null;
+    if (rawPrimaryUrl && !primaryCal) throw new Error('所选日历不可用，请重新选择');
+    const primaryId = primaryCal?.id || '';
+
+    const rawExtraUrls = isObject && Array.isArray(payload.extraUrls)
+      ? payload.extraUrls
+      : (Array.isArray(previous.extraIds) ? previous.extraIds.map(systemCalendar.calendarUrl) : []);
+    const extraIds = [...new Set(rawExtraUrls
+      .filter((u) => typeof u === 'string' && byUrl.has(u))
+      .map((u) => byUrl.get(u).id)
+      .filter((id) => id && id !== primaryId))];
+
+    const nextSelection = { id: primaryId, extraIds };
+    localData.configure({ systemCalendar: nextSelection });
+    return systemCalendarStatus(nextSelection);
+  }));
+}
+
 trustedHandle('icloud:status', (_event, unlock) => {
   if (DEMO_MODE) return { connected: false, email: '', calendars: [], demo: true };
+  if (IS_MAC && localData.systemCalendar()) return systemCalendarStatus(localData.systemCalendar());
   const credentials = loadIcloudCredentials({ allowPrompt: unlock !== false });
   if (IS_MAC && !credentials && fs.existsSync(icloudCredentialPath())) {
-    return { ...publicIcloudStatus(null), needsUnlock: true };
+    return { ...publicIcloudStatus(null), needsUnlock: true, systemAvailable: appleReminders.supported() };
   }
-  return publicIcloudStatus(credentials);
+  return { ...publicIcloudStatus(credentials), systemAvailable: IS_MAC && appleReminders.supported() };
 });
 
-trustedHandle('icloud:connect', async (_event, payload) => {
+trustedHandle('icloud:connect', (_event, payload) => changeCalendarConnection(async () => {
+  if (IS_MAC && localData.systemCalendar()) throw new Error('请先退出系统日历连接');
   if (DEMO_MODE) throw new Error('演示模式不会连接真实 iCloud 账户');
   const email = String((payload && payload.email) || '').trim();
   const password = String((payload && payload.password) || '').trim();
@@ -3237,22 +3364,38 @@ trustedHandle('icloud:connect', async (_event, payload) => {
     verifiedAt: Date.now()
   };
   saveIcloudCredentials(stored);
-  return publicIcloudStatus(stored);
-});
+  return { ...publicIcloudStatus(stored), systemAvailable: IS_MAC && appleReminders.supported() };
+}));
 
 trustedHandle('icloud:disconnect', () => {
+  if (icloudSyncInFlight || calendarConnectionChanging) throw new Error('请等待当前日历操作完成');
+  if (IS_MAC && localData.systemCalendar()) {
+    localData.configure({ systemCalendar: null });
+    const credentials = loadIcloudCredentials({ allowPrompt: false });
+    return { ...publicIcloudStatus(credentials), needsUnlock: !credentials && fs.existsSync(icloudCredentialPath()), systemAvailable: appleReminders.supported() };
+  }
   clearIcloudCredentials();
-  return { connected: false, email: '', calendars: [], selectedCalendarUrl: '' };
+  return { ...publicIcloudStatus(null), systemAvailable: IS_MAC && appleReminders.supported() };
 });
 
 let icloudSyncInFlight = false;
 trustedHandle('icloud:sync', async (_event, payload) => {
-  if (icloudSyncInFlight) throw new Error('Apple 同步正在进行，请等待完成');
+  if (icloudSyncInFlight || calendarConnectionChanging) throw new Error('Apple 同步正在进行，请等待完成');
   if (DEMO_MODE) return { state: payload?.state, summary: { created: 0, updated: 0, unchanged: 0, calendarName: '' } };
   icloudSyncInFlight = true;
   try {
     try { backupBeforeIcloudSync(localData.root(), payload?.state); }
     catch (error) { throw new Error('无法保存同步前备份，已停止 iCloud 同步：' + error.message); }
+    const selection = IS_MAC && localData.systemCalendar();
+    if (selection) {
+      if (!selection.id || payload?.calendarUrl !== systemCalendar.calendarUrl(selection.id)) throw new Error('请先选择系统日历');
+      const info = await systemCalendarStatus(selection);
+      return await systemCalendar.syncSystemCalendars(payload.state, selection, info, appleReminders.exchange, syncCalendar, {
+        uid: id => 'luma-' + icsSafeUidPart(id) + '@luma-todo',
+        safeId: icsSafeUidPart,
+        ensureProject: ensureAppleCalendarProject,
+      });
+    }
     const result = await syncIcloudEvents(payload?.state || {}, String(payload?.calendarUrl || ''));
     const credentials = loadIcloudCredentials();
     result.extensions = {};

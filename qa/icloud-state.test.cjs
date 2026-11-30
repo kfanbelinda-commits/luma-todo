@@ -156,7 +156,7 @@ test('main IPC rejects concurrent sync and releases guard on rejection', async (
   let handler, reject;
   const pending = new Promise((_resolve, fail) => { reject = fail; });
   let calls = 0;
-  const context = vm.createContext({ DEMO_MODE: false, localData: { root: () => 'isolated' }, backupBeforeIcloudSync: () => {},
+  const context = vm.createContext({ DEMO_MODE: false, IS_MAC: false, calendarConnectionChanging: false, localData: { root: () => 'isolated' }, backupBeforeIcloudSync: () => {},
     trustedHandle: (_name, fn) => { handler = fn; }, syncIcloudEvents: () => { calls++; return pending; } });
   vm.runInContext(source.slice(source.indexOf('let icloudSyncInFlight = false;'), source.indexOf("trustedHandle('settings:auto-start'")), context);
   const first = handler({}, {});
@@ -170,7 +170,7 @@ test('main IPC backs up before network access and refuses sync if backup fails',
   const source = fs.readFileSync(path.join(__dirname, '../main.cjs'), 'utf8');
   let handler;
   const calls = [];
-  const context = vm.createContext({ DEMO_MODE: false, localData: { root: () => 'isolated' },
+  const context = vm.createContext({ DEMO_MODE: false, IS_MAC: false, calendarConnectionChanging: false, localData: { root: () => 'isolated' },
     trustedHandle: (_name, fn) => { handler = fn; },
     backupBeforeIcloudSync: (root, state) => { calls.push(['backup', root, state]); },
     syncIcloudEvents: async () => { calls.push(['network']); throw new Error('offline'); },
@@ -242,4 +242,29 @@ test('conflicts and failures on companion iCloud calendars stay visible without 
   assert.match($('#icloudConflictReason').textContent, /【日历：飞行计划】/);
   assert.match($('#icloudConflictLocal').value, /备注：本地备注/);
   assert.match($('#icloudConflictRemote').value, /备注：云端备注/);
+});
+
+test('skipped unreadable items render expandable details with calendar name and reason', async () => {
+  const { context, $ } = renderer(async ({ state }) => ({
+    state,
+    summary: {
+      syncedEvents: 10,
+      unreadable: 2,
+      unreadableItems: [
+        { calendarName: '家庭', title: '旧会议', reason: '缺少开始时间（DTSTART）', uid: 'u1', href: calendar.url + 'u1.ics' },
+        { calendarName: '工作', title: '', reason: '非日程组件（VTODO）', uid: 'todo-1@apple', href: calendar.url + 'todo-1.ics' },
+      ],
+    },
+  }));
+  await context.syncIcloud({ manual: true });
+  assert.equal($('#icloudSkipped').hidden, false);
+  assert.equal($('#icloudSkippedSummary').textContent, '查看跳过事项明细（2）');
+  const rows = $('#icloudSkippedList').children;
+  assert.equal(rows.length, 2);
+  assert.equal(rows[0].textContent, '[家庭] 旧会议：缺少开始时间（DTSTART）');
+  assert.equal(rows[1].textContent, '[工作] todo-1@apple：非日程组件（VTODO）');
+
+  context.renderIcloudSkippedItems([]);
+  assert.equal($('#icloudSkipped').hidden, true);
+  assert.equal($('#icloudSkipped').open, false);
 });

@@ -1,0 +1,424 @@
+/* Scheme A: Compact Warm Mulberry-Paper "Today Note" Desktop Widget Mode */
+
+.widget-panel[hidden] {
+  display: none !important;
+}
+
+.app-shell.widget-mode {
+  display: grid !important;
+  grid-template-columns: 1fr !important;
+  grid-template-rows: minmax(0, 1fr) !important;
+  gap: 0 !important;
+  padding: 6px !important;
+  background: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
+}
+
+.app-shell.widget-mode > #calendarPanel,
+.app-shell.widget-mode > #panelSplitter,
+.app-shell.widget-mode > #todoPanel,
+.app-shell.widget-mode > .ll-prop-desk-coffee {
+  display: none !important;
+}
+
+.widget-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 16px 16px 12px;
+  border-radius: 12px;
+  overflow: visible;
+  background: rgba(38, 40, 47, calc(var(--panel-opacity, 0.88) + 0.04));
+  color: var(--ink);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.26);
+}
+
+html[data-theme="light"] .widget-panel {
+  background: rgba(255, 255, 255, calc(var(--panel-opacity, 0.88) + 0.06));
+  border: 1px solid rgba(50, 50, 48, 0.10);
+  box-shadow: 0 10px 26px rgba(42, 36, 28, 0.14);
+}
+
+/* Warm mulberry-paper Scheme A aesthetic */
+html[data-theme="light"][data-palette="warm"] .widget-panel {
+  border: 0 !important;
+  border-radius: 4px !important;
+  background-color: rgba(251, 245, 232, var(--panel-opacity, 0.94)) !important;
+  background-image:
+    linear-gradient(180deg, rgba(255, 253, 248, 0.72), rgba(242, 233, 214, 0.38)),
+    url("warm-assets/ll-mulberry-paper.svg") !important;
+  background-size: 100% 100%, 220px 220px !important;
+  background-repeat: no-repeat, repeat !important;
+  box-shadow:
+    0 0 0 0.7px rgba(124, 104, 78, 0.28),
+    2px 3px 0 -0.5px #f3ead6,
+    2px 3px 0 0.6px rgba(110, 90, 66, 0.24),
+    0 12px 26px -6px rgba(58, 44, 30, 0.26) !important;
+}
+
+.widget-tape {
+  display: none;
+}
+
+html[data-theme="light"][data-palette="warm"] .widget-tape {
+  display: block;
+  position: absolute;
+  top: -7px;
+  left: -14px;
+  width: 68px;
+  height: 18px;
+  background: url("warm-assets/ll-tape-corner.svg") center / 100% 100% no-repeat;
+  transform: rotate(-34deg);
+  pointer-events: none;
+  opacity: 0.88;
+  z-index: 6;
+}
+
+.widget-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 0 10px;
+  flex: 0 0 auto;
+}
+
+.widget-date-group {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.widget-date-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+html[data-theme="light"][data-palette="warm"] .widget-date-title {
+  font-family: var(--ll-hand-font);
+  font-size: 20px;
+  font-weight: 400;
+  color: #26201a;
+}
+
+.widget-date-lunar {
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.widget-exit-button {
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  display: inline-grid;
+  place-items: center;
+  border: 0;
+  border-radius: 6px;
+  padding: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  opacity: 0.34;
+  transition: opacity 140ms ease, background 140ms ease, color 140ms ease;
+}
+
+.widget-panel:hover .widget-exit-button,
+.widget-exit-button:focus-visible {
+  opacity: 0.88;
+}
+
+.widget-exit-button:hover {
+  background: var(--action-soft);
+  color: var(--ink);
+  opacity: 1;
+}
+
+.widget-exit-button svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.65;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.widget-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-right: 2px;
+  scrollbar-width: thin;
+}
+
+.widget-scroll::-webkit-scrollbar {
+  width: 4px;
+}
+
+.widget-scroll::-webkit-scrollbar-thumb {
+  border-radius: 4px;
+  background: rgba(128, 128, 128, 0.22);
+}
+
+.widget-section {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.widget-section-tag {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--muted);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+html[data-theme="light"] .widget-section-tag {
+  background: rgba(36, 36, 36, 0.06);
+  color: #555;
+}
+
+html[data-theme="light"][data-palette="warm"] .widget-section-tag {
+  padding: 2px 9px;
+  border-radius: 2px;
+  background: #ece2cd;
+  color: #4a3f33;
+  box-shadow: 0 1px 2px rgba(74, 60, 42, 0.14);
+}
+
+.widget-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.widget-empty {
+  margin: 2px 0 0 2px;
+  font-size: 12px;
+  color: var(--muted);
+  opacity: 0.72;
+}
+
+/* Schedule rows */
+.widget-schedule-row {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr) 8px;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 29px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+
+.widget-schedule-row:hover {
+  background: var(--action-soft);
+}
+
+.widget-schedule-time {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+html[data-theme="light"][data-palette="warm"] .widget-schedule-time {
+  font-family: var(--ll-hand-font);
+  font-size: 12.5px;
+  color: #5c5043;
+}
+
+.widget-schedule-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.widget-schedule-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--event-color, #91a9c7);
+  justify-self: end;
+}
+
+/* Todo rows with left project-color bar */
+.widget-todo-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 31px;
+  padding: 4px 6px 4px 9px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.widget-todo-row::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 5px;
+  bottom: 5px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--task-color, #9aa4b8);
+}
+
+html[data-theme="light"] .widget-todo-row {
+  border-bottom-color: rgba(40, 34, 28, 0.08);
+}
+
+html[data-theme="light"][data-palette="warm"] .widget-todo-row {
+  border-bottom-color: rgba(196, 179, 152, 0.45);
+}
+
+.widget-todo-row:last-child {
+  border-bottom-color: transparent;
+}
+
+.widget-todo-row:hover {
+  background: var(--action-soft);
+}
+
+.widget-todo-check {
+  width: 15px;
+  height: 15px;
+  padding: 0;
+  border: 1.3px solid var(--task-color, #9aa4b8);
+  border-radius: 3.5px;
+  background: transparent;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.widget-todo-row.is-done .widget-todo-check {
+  background: var(--task-color, #9aa4b8);
+  border-color: var(--task-color, #9aa4b8);
+  color: #fff;
+}
+
+.widget-todo-row.is-done .widget-todo-check::after {
+  content: "✓";
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+html[data-theme="light"][data-palette="warm"] .widget-todo-check {
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent url("warm-assets/ll-check-rest.svg") center / contain no-repeat !important;
+}
+
+html[data-theme="light"][data-palette="warm"] .widget-todo-row.is-done .widget-todo-check {
+  background: transparent url("warm-assets/ll-check-done.svg") center / contain no-repeat !important;
+}
+
+html[data-theme="light"][data-palette="warm"] .widget-todo-row.is-done .widget-todo-check::after {
+  content: none !important;
+}
+
+.widget-todo-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.widget-todo-row.is-done .widget-todo-title {
+  color: var(--muted);
+  opacity: 0.72;
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+
+.widget-todo-meta {
+  font-size: 10.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.widget-todo-meta.is-overdue {
+  color: #c25641;
+}
+
+/* Bottom subtle quick-add bar */
+.widget-quick-add {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 6px 2px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+html[data-theme="light"] .widget-quick-add {
+  border-top-color: rgba(40, 34, 28, 0.10);
+}
+
+html[data-theme="light"][data-palette="warm"] .widget-quick-add {
+  border-top-color: rgba(196, 179, 152, 0.50);
+}
+
+.widget-quick-plus {
+  font-size: 14px;
+  color: var(--muted);
+  line-height: 1;
+  user-select: none;
+}
+
+.widget-quick-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0 !important;
+  outline: none !important;
+  background: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 12.5px;
+  padding: 3px 0;
+}
+
+.widget-quick-input::placeholder {
+  color: var(--muted);
+  opacity: 0.75;
+}

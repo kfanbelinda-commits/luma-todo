@@ -100,7 +100,7 @@ function createLocalData(home) {
     } catch { lastImport = '暂时无法读取收件箱或日记数据，下次启动重试'; }
     return status();
   }
-  return { root, status, scan, migrate, configure(values) { save({ ...config, ...values }); return status(); } };
+  return { root, status, scan, migrate, systemCalendar: () => config.systemCalendar || null, configure(values) { save({ ...config, ...values }); return status(); } };
 }
 
 function validatePackage(p) {

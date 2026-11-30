@@ -152,7 +152,10 @@ static NSArray *writeChanges(EKEventStore *store, EKCalendar *list, NSArray<EKRe
     return results;
 }
 
+extern NSDictionary *exchangeCalendarEvent(NSDictionary *command);
+
 static NSDictionary *exchange(NSDictionary *command) {
+    if ([command[@"action"] hasPrefix:@"events-"]) return exchangeCalendarEvent(command);
     NSString *action = command[@"action"];
     NSString *access = authorization();
     if ([action isEqual:@"status"]) return @{@"authorization": access};

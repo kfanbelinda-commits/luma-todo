@@ -69,6 +69,10 @@ contextBridge.exposeInMainWorld('luma', {
   localChoose: chooseLocal,
   localScan: () => ipcRenderer.invoke('local:scan'),
   setExpanded: (expanded) => ipcRenderer.invoke('window:set-expanded', expanded),
+  setWidgetMode: (enabled) => ipcRenderer.invoke('window:set-widget-mode', Boolean(enabled)),
+  onToggleWidgetMode: (listener) => {
+    ipcRenderer.on('window:toggle-widget-mode', () => listener());
+  },
   onLuckyDayCalendarDraft: (listener) => {
     ipcRenderer.on('luckyday:calendar-draft', (_event, draft) => listener(draft));
   },
@@ -98,6 +102,10 @@ contextBridge.exposeInMainWorld('luma', {
   icloudSync: (payload) => ipcRenderer.invoke('icloud:sync', {
     ...payload,
     state: stripSnapshotToken(payload?.state),
+  }),
+  ...(process.platform === 'darwin' && {
+    systemCalendarConnect: () => ipcRenderer.invoke('system-calendar:connect'),
+    systemCalendarSelect: (payload) => ipcRenderer.invoke('system-calendar:select', payload),
   }),
   remindersStatus: () => ipcRenderer.invoke('reminders:status'),
   remindersAuthorize: () => ipcRenderer.invoke('reminders:authorize'),

@@ -17,6 +17,7 @@
     <link rel="stylesheet" href="src/icloud-conflicts.css" />
     <link rel="stylesheet" href="src/private-extensions.css" />
     <link rel="stylesheet" href="src/warm-calibrated.css" />
+    <link rel="stylesheet" href="src/widget-mode.css" />
   </head>
   <body>
     <div class="resize-handle resize-edge resize-n" data-edge="n"></div>
@@ -144,6 +145,9 @@
             <span id="dateSummaryText">9月4日 周五</span>
           </button>
           <div class="top-actions no-drag">
+            <button id="widgetModeButton" class="icon-button" aria-label="桌面便签模式" aria-pressed="false" title="切换桌面便签模式">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12a2 2 0 0 1 2 2v9.5L15.5 20H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z"/><path d="M15 20v-4.5a.5.5 0 0 1 .5-.5H20"/></svg>
+            </button>
             <button id="pinWindowButton" class="icon-button" aria-label="置顶在其他窗口上方" aria-pressed="false" title="置顶在其他窗口上方">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v5l-2 4v2h6v7l1 1 1-1v-7h6v-2l-2-4V3M5 3h14"/></svg>
             </button>
@@ -164,6 +168,33 @@
           <div id="projectGroups"></div>
           <button id="newProjectButton" class="new-project-button">＋ 添加分类</button>
         </section>
+      </section>
+
+      <section id="widgetPanel" class="widget-panel panel" aria-hidden="true" hidden>
+        <span class="widget-tape" aria-hidden="true"></span>
+        <header class="widget-header drag-region">
+          <div class="widget-date-group">
+            <h2 id="widgetDateTitle" class="widget-date-title">11月30日 周一</h2>
+            <span id="widgetDateLunar" class="widget-date-lunar"></span>
+          </div>
+          <button id="widgetExitButton" class="widget-exit-button no-drag" type="button" title="返回完整 Luma" aria-label="返回完整 Luma">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+          </button>
+        </header>
+        <div class="widget-scroll">
+          <div class="widget-section">
+            <span class="widget-section-tag">今日日程</span>
+            <div id="widgetScheduleList" class="widget-list"></div>
+          </div>
+          <div class="widget-section">
+            <span class="widget-section-tag">今日待办</span>
+            <div id="widgetTodoList" class="widget-list"></div>
+          </div>
+        </div>
+        <div class="widget-quick-add no-drag">
+          <span class="widget-quick-plus" aria-hidden="true">＋</span>
+          <input id="widgetQuickInput" class="widget-quick-input" autocomplete="off" placeholder="记一条待办…" aria-label="快速添加今日待办" />
+        </div>
       </section>
     </main>
 
@@ -308,6 +339,10 @@
           </section>
           <input id="lightModeToggle" type="checkbox" hidden />
           <section class="settings-section">
+            <div><strong>桌面便签模式</strong><small>精简为今日便签贴片，可一键切回完整窗口</small></div>
+            <label class="switch"><input id="widgetModeToggle" type="checkbox" aria-label="开启桌面便签模式" /><span></span></label>
+          </section>
+          <section class="settings-section">
             <div><strong>生活记录（LifeLog）</strong><small>在日历与日期详情中显示生活记录</small></div>
             <label class="switch"><input id="lifeLogEnabledToggle" type="checkbox" checked aria-label="开启生活记录" /><span></span></label>
           </section>
@@ -371,6 +406,7 @@
             <div class="apple-sync-row">
               <div class="apple-sync-kind"><small id="icloudStatusText" role="status">正在检查状态…</small></div>
               <div class="sync-actions">
+                <button id="useSystemCalendar" type="button" class="soft-button" hidden>使用系统日历</button>
                 <button id="connectIcloud" type="button" class="soft-button">连接</button>
                 <button id="disconnectIcloud" type="button" class="soft-button" hidden>断开</button>
               </div>
@@ -385,12 +421,20 @@
                 <option value="">选择 iCloud 日历…</option>
               </select>
             </div>
+            <div id="systemCalendarExtras" class="system-calendar-extras" hidden>
+              <span class="system-calendar-extras-label">同时同步其他日历</span>
+              <div id="systemCalendarExtraList" class="system-calendar-extra-list" role="group" aria-label="同时同步的其他系统日历"></div>
+            </div>
             <p id="icloudNote" class="settings-note apple-sync-note" role="status"></p>
             <button id="resolveIcloudConflicts" type="button" class="soft-button" hidden>处理同步冲突</button>
             <details id="icloudFailures" hidden>
               <summary class="settings-note">查看同步失败事项</summary>
               <ul id="icloudFailureList" class="settings-note"></ul>
               <p class="settings-note">处理原因后，点击“同步”重试。</p>
+            </details>
+            <details id="icloudSkipped" class="icloud-skipped-details" hidden>
+              <summary id="icloudSkippedSummary" class="settings-note">查看跳过事项明细</summary>
+              <ul id="icloudSkippedList" class="settings-note icloud-skipped-list"></ul>
             </details>
           </section>
           <section id="remindersSettings" class="sync-card reminders-sync-card" hidden>
