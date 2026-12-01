@@ -526,7 +526,9 @@ function renderHeader() {
   const pinned = Boolean(state.settings.alwaysOnTop);
   pinButton.classList.toggle('active', pinned);
   pinButton.setAttribute('aria-pressed', String(pinned));
-  pinButton.title = pinned ? '取消置顶' : '置顶在其他窗口上方';
+  pinButton.title = isMac
+    ? (pinned ? '取消固定在桌面' : '固定在桌面（所有桌面可见，不遮挡其他应用）')
+    : (pinned ? '取消置顶' : '置顶在其他窗口上方');
   pinButton.setAttribute('aria-label', pinButton.title);
 
   const displayDate = taskDateFilter ? fromDateKey(taskDateFilter) : new Date();
@@ -3159,6 +3161,8 @@ let systemCalendarExtraUrls = [];
 function renderSystemCalendarExtras() {
   const host = $('#systemCalendarExtras');
   const list = $('#systemCalendarExtraList');
+  const summaryText = $('#systemCalendarExtraSummaryText');
+  const dropdown = $('#systemCalendarExtraDropdown');
   if (!host || !list) return;
   const primaryUrl = $('#icloudCalendarSelect')?.value || '';
   const others = usingSystemCalendar && icloudConnectedSession && primaryUrl
@@ -3166,21 +3170,43 @@ function renderSystemCalendarExtras() {
     : [];
   if (!others.length) {
     host.hidden = true;
+    if (dropdown) dropdown.open = false;
+    if (summaryText) summaryText.textContent = '不选其他日历';
     if (typeof list.replaceChildren === 'function') list.replaceChildren();
     return;
   }
   host.hidden = false;
   const selectedSet = new Set(systemCalendarExtraUrls);
+  const selectedOthers = others.filter((calendar) => selectedSet.has(calendar.url));
+  if (summaryText) {
+    if (selectedOthers.length === 0) summaryText.textContent = '不选其他日历';
+    else if (selectedOthers.length === 1) summaryText.textContent = selectedOthers[0].name || '未命名日历';
+    else summaryText.textContent = `已选 ${selectedOthers.length} 个日历`;
+  }
   if (typeof document === 'undefined' || typeof document.createElement !== 'function' || typeof list.replaceChildren !== 'function') return;
   list.replaceChildren(...others.map((calendar) => {
-    const label = document.createElement('label');
-    label.className = 'system-calendar-extra-item';
-    const checkbox = document.createElement('input');
-    checkbox.type = 'checkbox';
-    checkbox.value = calendar.url;
-    checkbox.checked = selectedSet.has(calendar.url);
-    checkbox.addEventListener('change', async () => {
-      const nextExtras = [...list.querySelectorAll('input[type="checkbox"]:checked')].map((el) => el.value);
+    const checked = selectedSet.has(calendar.url);
+    const item = document.createElement('button');
+    item.type = 'button';
+    item.className = 'system-calendar-extra-item';
+    item.setAttribute('role', 'checkbox');
+    item.setAttribute('aria-checked', String(checked));
+    item.title = calendar.name || '未命名日历';
+    const box = document.createElement('span');
+    box.className = 'system-calendar-extra-check';
+    box.setAttribute('aria-hidden', 'true');
+    box.textContent = checked ? '✓' : '';
+    const text = document.createElement('span');
+    text.className = 'system-calendar-extra-name';
+    text.textContent = calendar.name || '未命名日历';
+    item.append(box, text);
+    item.addEventListener('click', async (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      const nextSet = new Set(systemCalendarExtraUrls);
+      if (nextSet.has(calendar.url)) nextSet.delete(calendar.url);
+      else nextSet.add(calendar.url);
+      const nextExtras = others.map((c) => c.url).filter((url) => nextSet.has(url));
       systemCalendarExtraUrls = nextExtras;
       try {
         const updated = await window.luma.systemCalendarSelect({ url: primaryUrl, extraUrls: nextExtras });
@@ -3191,11 +3217,7 @@ function renderSystemCalendarExtras() {
         $('#icloudNote').textContent = googleErrorMessage(error);
       }
     });
-    const text = document.createElement('span');
-    text.textContent = calendar.name || '未命名日历';
-    label.title = calendar.name || '未命名日历';
-    label.append(checkbox, text);
-    return label;
+    return item;
   }));
 }
 
@@ -3825,6 +3847,8 @@ function bindEvents() {
     if (!$('#taskMenu').classList.contains('hidden') && !$('#taskMenu').contains(event.target) && !event.target.closest('.task-more')) closeTaskMenu();
     const projectMenu = $('#projectMenu');
     if (projectMenu && !projectMenu.classList.contains('hidden') && !projectMenu.contains(event.target) && !event.target.closest('.project-more')) closeProjectMenu();
+    const extraDropdown = $('#systemCalendarExtraDropdown');
+    if (extraDropdown?.open && !extraDropdown.contains(event.target)) extraDropdown.open = false;
   });
 
   document.querySelectorAll('[data-reminder]').forEach((button) => button.addEventListener('click', async () => {

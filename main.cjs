@@ -433,10 +433,24 @@ function scheduleDesktopAttach() {
   }, 250);
 }
 
+function syncMacDesktopPinState() {
+  if (!IS_MAC || !mainWindow || mainWindow.isDestroyed()) return;
+  mainWindow.setAlwaysOnTop(false);
+  const stickToDesktop = Boolean(isPinnedAlwaysOnTop || isWidgetMode);
+  mainWindow.setVisibleOnAllWorkspaces(stickToDesktop, {
+    visibleOnFullScreen: false,
+    skipTransformProcessType: true,
+  });
+}
+
 async function setPinnedState(enabled) {
   if (!mainWindow || mainWindow.isDestroyed()) return false;
   isPinnedAlwaysOnTop = Boolean(enabled);
   cancelDesktopAttach();
+  if (IS_MAC) {
+    syncMacDesktopPinState();
+    return isPinnedAlwaysOnTop;
+  }
   if (isPinnedAlwaysOnTop) {
     if (IS_WINDOWS) await setDesktopHosted(false);
     if (!mainWindow || mainWindow.isDestroyed()) return false;
@@ -2506,7 +2520,7 @@ function createWindow() {
     show: false,
     resizable: true,
     minimizable: false,
-    alwaysOnTop: startupAlwaysOnTop,
+    alwaysOnTop: IS_MAC ? false : startupAlwaysOnTop,
     skipTaskbar: !IS_MAC,
     backgroundColor: '#00000000',
     icon: path.join(__dirname, 'assets', 'icon.png'),
@@ -2517,6 +2531,7 @@ function createWindow() {
       sandbox: true,
     },
   });
+  if (IS_MAC) syncMacDesktopPinState();
 
   // The renderer is a local application surface. It must not create arbitrary
   // child windows or replace itself with remote/local content.
@@ -3053,9 +3068,9 @@ trustedHandle('window:set-widget-mode', (_event, payload) => {
     }
     mainWindow.setMinimumSize(spec.minWidth, spec.minHeight);
     mainWindow.setBounds({ ...pos, ...size }, false);
-    if (IS_MAC) mainWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: false });
+    if (IS_MAC) syncMacDesktopPinState();
   } else {
-    if (IS_MAC) mainWindow.setVisibleOnAllWorkspaces(false);
+    if (IS_MAC) syncMacDesktopPinState();
     const size = compactBounds
       ? { width: Math.max(330, compactBounds.width), height: Math.max(420, compactBounds.height) }
       : COMPACT;

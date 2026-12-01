@@ -466,9 +466,14 @@
                 <option value="">选择 iCloud 日历…</option>
               </select>
             </div>
-            <div id="systemCalendarExtras" class="system-calendar-extras" hidden>
-              <span class="system-calendar-extras-label">同时同步其他日历</span>
-              <div id="systemCalendarExtraList" class="system-calendar-extra-list" role="group" aria-label="同时同步的其他系统日历"></div>
+            <div id="systemCalendarExtras" class="icloud-calendar-target system-calendar-extras" hidden>
+              <span class="system-calendar-extras-label">其他日历</span>
+              <details id="systemCalendarExtraDropdown" class="system-calendar-dropdown">
+                <summary id="systemCalendarExtraSummary" class="system-calendar-dropdown-trigger">
+                  <span id="systemCalendarExtraSummaryText">不选其他日历</span>
+                </summary>
+                <div id="systemCalendarExtraList" class="system-calendar-extra-list" role="group" aria-label="同时同步的其他系统日历"></div>
+              </details>
             </div>
             <p id="icloudNote" class="settings-note apple-sync-note" role="status"></p>
             <button id="resolveIcloudConflicts" type="button" class="soft-button" hidden>处理同步冲突</button>
