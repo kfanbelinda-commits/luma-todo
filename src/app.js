@@ -4068,13 +4068,13 @@ function bindEvents() {
       settingsCloseTimer = null;
     }, 150);
   };
-  const SETTINGS_BASE_WIDTH = 348;
-  const SETTINGS_BASE_HEIGHT = 590;
-  const SETTINGS_MIN_SCALE = 0.68;
+  const SETTINGS_BASE_WIDTH = 296;
+  const SETTINGS_BASE_HEIGHT = 560;
+  const SETTINGS_MIN_SCALE = 0.64;
   const positionSettingsDialog = () => {
     if (!settingsDialog.open) return;
     const anchor = $('#settingsButton').getBoundingClientRect();
-    const availW = Math.max(200, window.innerWidth - 24);
+    const availW = Math.max(190, Math.min(window.innerWidth - 32, window.innerWidth * 0.84));
     const availH = Math.max(220, window.innerHeight - Math.max(24, anchor.bottom + 17));
     const scale = Math.max(
       SETTINGS_MIN_SCALE,

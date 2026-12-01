@@ -4872,17 +4872,17 @@ html[data-theme="light"] .icon-button:hover {
 
 /* Proportional scaling & sticky header for Settings dialog */
 .settings-modal {
-  width: calc(348px * var(--settings-scale, 1));
-  max-width: calc(100vw - 20px);
+  width: calc(296px * var(--settings-scale, 1));
+  max-width: calc(100vw - 24px);
   max-height: calc(100vh - 20px);
   border-radius: calc(12px * var(--settings-scale, 1));
   overflow: hidden;
 }
 .settings-modal form {
-  width: 100%;
+  width: 296px;
   zoom: var(--settings-scale, 1);
   max-height: calc((100vh - 22px) / var(--settings-scale, 1));
-  padding: 0 15px 13px;
+  padding: 0 13px 12px;
   overflow-x: hidden;
   overflow-y: auto;
   scrollbar-gutter: auto;
@@ -4891,12 +4891,26 @@ html[data-theme="light"] .icon-button:hover {
   position: sticky;
   top: 0;
   z-index: 12;
-  margin: 0 -15px;
-  padding: 13px 15px 8px;
+  margin: 0 -13px;
+  padding: 12px 13px 8px;
   background: rgba(37, 39, 46, .985);
 }
 .settings-modal .settings-list {
   margin-top: 0;
+}
+.settings-modal .opacity-setting,
+.settings-modal .font-size-setting {
+  gap: 10px;
+}
+.settings-modal .opacity-control {
+  min-width: 112px;
+  grid-template-columns: 32px 1fr;
+  gap: 5px;
+}
+.settings-modal .font-size-control {
+  min-width: 122px;
+  grid-template-columns: 18px 1fr 20px;
+  gap: 5px;
 }
 html[data-theme="light"] .settings-modal .modal-title {
   background: #ffffff;
