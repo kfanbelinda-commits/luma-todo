@@ -506,18 +506,18 @@
               <input id="icloudPassword" type="password" autocomplete="current-password" placeholder="App 专用密码" aria-label="iCloud App 专用密码" />
             </div>
             <div id="icloudCalendarPanel" class="icloud-calendar-target" hidden>
-              <label for="icloudCalendarSelect">同步到</label>
-              <select id="icloudCalendarSelect" aria-label="选择 iCloud 日历">
+              <label for="icloudCalendarSelect" title="Luma 新建的日程将写入此日历（默认参与同步）">写入日历</label>
+              <select id="icloudCalendarSelect" aria-label="选择新建日程写入的日历">
                 <option value="">选择 iCloud 日历…</option>
               </select>
             </div>
             <div id="systemCalendarExtras" class="icloud-calendar-target system-calendar-extras" hidden>
-              <span class="system-calendar-extras-label">其他日历</span>
+              <span class="system-calendar-extras-label" title="选择要同步到 Luma 显示的 Apple 日历">同步日历</span>
               <details id="systemCalendarExtraDropdown" class="system-calendar-dropdown">
                 <summary id="systemCalendarExtraSummary" class="system-calendar-dropdown-trigger">
-                  <span id="systemCalendarExtraSummaryText">不选其他日历</span>
+                  <span id="systemCalendarExtraSummaryText">仅写入日历</span>
                 </summary>
-                <div id="systemCalendarExtraList" class="system-calendar-extra-list" role="group" aria-label="同时同步的其他系统日历"></div>
+                <div id="systemCalendarExtraList" class="system-calendar-extra-list" role="group" aria-label="选择同步到 Luma 的系统日历"></div>
               </details>
             </div>
             <p id="icloudNote" class="settings-note apple-sync-note" role="status"></p>

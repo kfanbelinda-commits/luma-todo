@@ -4,7 +4,7 @@
   border-color: color-mix(in srgb, currentColor 12%, transparent);
   font-size: 12px;
 }
-.local-settings summary {
+.local-settings > summary {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -15,19 +15,19 @@
   font-weight: 680;
   list-style: none;
 }
-.local-settings summary::-webkit-details-marker,
-.local-settings summary::marker {
+.local-settings > summary::-webkit-details-marker,
+.local-settings > summary::marker {
   display: none;
   content: none;
 }
-.local-settings summary span {
+.local-settings > summary > span {
   margin-left: auto;
   float: none;
   font-weight: 400;
   opacity: .55;
   font-size: 10px;
 }
-.local-settings summary::after {
+.local-settings > summary::after {
   content: '';
   width: 6px;
   height: 6px;
@@ -39,7 +39,7 @@
   transform: rotate(-45deg);
   transition: transform 120ms ease;
 }
-.local-settings[open] summary::after {
+.local-settings[open] > summary::after {
   transform: rotate(45deg);
 }
 .local-settings-body {

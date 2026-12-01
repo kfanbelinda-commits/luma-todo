@@ -3292,13 +3292,16 @@ function renderSystemCalendarExtras() {
   const dropdown = $('#systemCalendarExtraDropdown');
   if (!host || !list) return;
   const primaryUrl = $('#icloudCalendarSelect')?.value || '';
+  const primaryCalendar = usingSystemCalendar && icloudConnectedSession && primaryUrl
+    ? systemCalendarItems.find((calendar) => calendar.url === primaryUrl) || null
+    : null;
   const others = usingSystemCalendar && icloudConnectedSession && primaryUrl
     ? systemCalendarItems.filter((calendar) => calendar.url !== primaryUrl)
     : [];
   if (!others.length) {
     host.hidden = true;
     if (dropdown) dropdown.open = false;
-    if (summaryText) summaryText.textContent = '不选其他日历';
+    if (summaryText) summaryText.textContent = '仅写入日历';
     if (typeof list.replaceChildren === 'function') list.replaceChildren();
     return;
   }
@@ -3306,12 +3309,33 @@ function renderSystemCalendarExtras() {
   const selectedSet = new Set(systemCalendarExtraUrls);
   const selectedOthers = others.filter((calendar) => selectedSet.has(calendar.url));
   if (summaryText) {
-    if (selectedOthers.length === 0) summaryText.textContent = '不选其他日历';
-    else if (selectedOthers.length === 1) summaryText.textContent = selectedOthers[0].name || '未命名日历';
-    else summaryText.textContent = `已选 ${selectedOthers.length} 个日历`;
+    if (selectedOthers.length === 0) summaryText.textContent = '仅写入日历';
+    else summaryText.textContent = `已选 ${selectedOthers.length + 1} 个日历`;
   }
   if (typeof document === 'undefined' || typeof document.createElement !== 'function' || typeof list.replaceChildren !== 'function') return;
-  list.replaceChildren(...others.map((calendar) => {
+  const rows = [];
+  if (primaryCalendar) {
+    const primaryItem = document.createElement('button');
+    primaryItem.type = 'button';
+    primaryItem.className = 'system-calendar-extra-item is-primary';
+    primaryItem.disabled = true;
+    primaryItem.setAttribute('role', 'checkbox');
+    primaryItem.setAttribute('aria-checked', 'true');
+    primaryItem.title = `${primaryCalendar.name || '未命名日历'}（新建写入日历，默认参与同步）`;
+    const box = document.createElement('span');
+    box.className = 'system-calendar-extra-check';
+    box.setAttribute('aria-hidden', 'true');
+    box.textContent = '✓';
+    const text = document.createElement('span');
+    text.className = 'system-calendar-extra-name';
+    text.textContent = primaryCalendar.name || '未命名日历';
+    const badge = document.createElement('span');
+    badge.className = 'system-calendar-extra-badge';
+    badge.textContent = '默认';
+    primaryItem.append(box, text, badge);
+    rows.push(primaryItem);
+  }
+  for (const calendar of others) {
     const checked = selectedSet.has(calendar.url);
     const item = document.createElement('button');
     item.type = 'button';
@@ -3344,8 +3368,9 @@ function renderSystemCalendarExtras() {
         $('#icloudNote').textContent = googleErrorMessage(error);
       }
     });
-    return item;
-  }));
+    rows.push(item);
+  }
+  list.replaceChildren(...rows);
 }
 
 function renderIcloudStatus(status) {
@@ -3603,8 +3628,8 @@ function renderIcloudSkippedItems(items = lastIcloudUnreadableItems) {
   details.hidden = false;
   if (summaryEl) summaryEl.textContent = `查看跳过事项明细（${lastIcloudUnreadableItems.length}）`;
   if (typeof document === 'undefined' || typeof document.createElement !== 'function' || typeof listEl.replaceChildren !== 'function') return;
-  listEl.replaceChildren(...lastIcloudUnreadableItems.map((item) => {
-    const row = document.createElement('li');
+  const grouped = new Map();
+  for (const item of lastIcloudUnreadableItems) {
     const calName = String(item?.calendarName || '').trim();
     const rawHref = String(item?.href || '').trim();
     let hrefTail = '';
@@ -3614,7 +3639,15 @@ function renderIcloudSkippedItems(items = lastIcloudUnreadableItems) {
     }
     const title = String(item?.title || '').trim() || String(item?.uid || '').trim() || hrefTail || '未命名日程';
     const reason = String(item?.reason || '').trim() || 'Apple 暂无法读取';
-    row.textContent = (calName ? `[${calName}] ` : '') + `${title}：${reason}`;
+    const key = `${calName}\0${title}\0${reason}`;
+    const existing = grouped.get(key);
+    if (existing) existing.count += 1;
+    else grouped.set(key, { calName, title, reason, count: 1 });
+  }
+  listEl.replaceChildren(...[...grouped.values()].map(({ calName, title, reason, count }) => {
+    const row = document.createElement('li');
+    const repeatSuffix = count > 1 ? `（×${count}）` : '';
+    row.textContent = (calName ? `[${calName}] ` : '') + `${title}${repeatSuffix}：${reason}`;
     return row;
   }));
 }

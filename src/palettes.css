@@ -818,20 +818,27 @@ html[data-theme="light"][data-palette="warm"] .project-group .project-name {
   }
 }
 
-/* Keep Settings select labels ("待办列表" / "同步日历") on one clean line */
+/* Keep Settings select & multi-select rows aligned on one clean grid */
 .settings-modal .icloud-calendar-target {
   display: flex;
   align-items: center;
   gap: 8px;
 }
+.settings-modal .icloud-calendar-target.system-calendar-extras {
+  align-items: flex-start;
+  margin-left: 28px;
+}
 .settings-modal .icloud-calendar-target > span,
 .settings-modal .icloud-calendar-target > label {
-  flex: 0 0 auto;
+  flex: 0 0 52px;
+  width: 52px;
   white-space: nowrap;
 }
-.settings-modal .icloud-calendar-target > select {
+.settings-modal .icloud-calendar-target > select,
+.settings-modal .icloud-calendar-target > .system-calendar-dropdown {
   flex: 1 1 auto;
   min-width: 0;
+  width: 100%;
 }
 
 /* Custom category color picker swatch */

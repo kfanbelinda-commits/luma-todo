@@ -38,6 +38,9 @@ function transport(exchange, id, state, helpers) {
     }
     const event = {
       ...raw, uid, href, lumaTaskId: taskId, unreadable: raw.unsupported || !raw.id,
+      readError: raw.unsupported
+        ? '重复日程或含参与人邀请（暂不支持双向同步）'
+        : (!raw.id ? '缺少系统日历标识' : ''),
       eventColor: colors.get(uid),
       etag: createHash('sha256').update(JSON.stringify(Object.entries(raw).sort(([a], [b]) => a.localeCompare(b)))).digest('hex'),
     };
