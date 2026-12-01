@@ -2467,16 +2467,8 @@ function windowPosition(size, savedBounds = null, savedDisplayState = null) {
 }
 
 function updateWindowZoom() {
-  if (isWidgetMode) {
-    if (Math.abs(mainWindow.webContents.getZoomFactor() - 1) > .001) mainWindow.webContents.setZoomFactor(1);
-    return;
-  }
-  const { width, height } = mainWindow.getContentBounds();
-  const referenceWidth = isExpanded ? EXPANDED.width : COMPACT.width;
-  const factor = Math.max(.8, Math.min(1, width / referenceWidth, height / COMPACT.height));
-  const zoom = Math.round(factor * 100) / 100;
-  if (Math.abs(mainWindow.webContents.getZoomFactor() - zoom) > .001) mainWindow.webContents.setZoomFactor(zoom);
-  privateExtensionWindows.reposition(mainWindow);
+  if (Math.abs(mainWindow.webContents.getZoomFactor() - 1) > .001) mainWindow.webContents.setZoomFactor(1);
+  if (!isWidgetMode) privateExtensionWindows.reposition(mainWindow);
 }
 
 function createWindow() {
@@ -2980,6 +2972,9 @@ trustedHandle('window:set-expanded', (_event, payload) => {
   const reportedTodoCssWidth = typeof payload === 'object' && payload !== null && Number.isFinite(Number(payload.todoWidth))
     ? Number(payload.todoWidth)
     : 0;
+  const reportedTodoOuterWidth = typeof payload === 'object' && payload !== null && Number.isFinite(Number(payload.todoOuterWidth)) && Number(payload.todoOuterWidth) > 0
+    ? Math.round(Number(payload.todoOuterWidth))
+    : 0;
   const current = mainWindow.getBounds();
   const currentZoom = typeof mainWindow.webContents?.getZoomFactor === 'function'
     ? mainWindow.webContents.getZoomFactor()
@@ -2994,25 +2989,23 @@ trustedHandle('window:set-expanded', (_event, payload) => {
   const maxW = Math.max(760, area.width - 16);
   const maxH = Math.max(420, area.height - 16);
   let width;
-  let height;
+  const height = Math.max(420, Math.min(current.height, maxH));
   if (isExpanded) {
     const fallbackCal = expandedBounds && compactBounds && expandedBounds.width > compactBounds.width + 300
       ? expandedBounds.width - compactBounds.width
       : EXPANDED.width - COMPACT.width;
     const calWidth = Math.max(440, Math.round(expandedCalendarWidth || fallbackCal));
     width = Math.max(760, Math.min(current.width + calWidth, maxW));
-    const preferredHeight = expandedBounds?.height || Math.max(current.height, EXPANDED.height);
-    height = Math.max(420, Math.min(preferredHeight, maxH));
   } else {
-    const targetCompact = reportedTodoCssWidth > 0
-      ? Math.round(reportedTodoCssWidth * currentZoom + 13)
-      : (compactBounds?.width || COMPACT.width);
+    const targetCompact = reportedTodoOuterWidth > 0
+      ? reportedTodoOuterWidth
+      : (reportedTodoCssWidth > 0
+        ? Math.round(reportedTodoCssWidth * currentZoom + 13)
+        : (compactBounds?.width || COMPACT.width));
     width = Math.max(330, Math.min(targetCompact, maxW));
     if (wasExpanded && current.width > width + 300) {
       expandedCalendarWidth = Math.max(440, Math.round(current.width - width));
     }
-    const preferredHeight = compactBounds?.height || current.height;
-    height = Math.max(420, Math.min(preferredHeight, maxH));
   }
 
   // Anchor the right edge of the Todo panel in place and expand/retract strictly leftward.
