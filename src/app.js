@@ -4014,9 +4014,22 @@ function bindEvents() {
       settingsCloseTimer = null;
     }, 150);
   };
+  const SETTINGS_BASE_WIDTH = 348;
+  const SETTINGS_BASE_HEIGHT = 590;
+  const SETTINGS_MIN_SCALE = 0.68;
   const positionSettingsDialog = () => {
     if (!settingsDialog.open) return;
     const anchor = $('#settingsButton').getBoundingClientRect();
+    const availW = Math.max(200, window.innerWidth - 24);
+    const availH = Math.max(220, window.innerHeight - Math.max(24, anchor.bottom + 17));
+    const scale = Math.max(
+      SETTINGS_MIN_SCALE,
+      Math.min(1, availW / SETTINGS_BASE_WIDTH, availH / SETTINGS_BASE_HEIGHT)
+    );
+    const scaleValue = scale.toFixed(4);
+    if (settingsDialog.style.getPropertyValue('--settings-scale') !== scaleValue) {
+      settingsDialog.style.setProperty('--settings-scale', scaleValue);
+    }
     // Use layout dimensions here. getBoundingClientRect() includes the opening
     // scale transform, which made the first position a few pixels different
     // from later clicks after the animation had finished.
@@ -4034,6 +4047,7 @@ function bindEvents() {
     settingsCloseTimer = null;
     settingsDialog.classList.remove('closing');
     if (!settingsDialog.open) settingsDialog.show();
+    positionSettingsDialog();
     requestAnimationFrame(positionSettingsDialog);
   };
 

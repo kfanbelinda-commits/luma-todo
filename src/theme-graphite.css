@@ -4850,4 +4850,21 @@ html[data-theme="light"] .icon-button:hover {
   font-size: calc(10.5px * var(--luma-font-scale, 1));
 }
 
+/* Proportional scaling for Settings dialog when the window shrinks */
+.settings-modal {
+  width: calc(348px * var(--settings-scale, 1));
+  max-width: calc(100vw - 20px);
+  max-height: calc(100vh - 20px);
+  border-radius: calc(12px * var(--settings-scale, 1));
+  overflow: hidden;
+}
+.settings-modal form {
+  width: 100%;
+  zoom: var(--settings-scale, 1);
+  max-height: calc((100vh - 22px) / var(--settings-scale, 1));
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-gutter: auto;
+}
+
 
