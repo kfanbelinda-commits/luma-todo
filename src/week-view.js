@@ -126,7 +126,7 @@
     return (typeof state !== 'undefined' && state.tasks || []).find((item) => item.id === id);
   }
   function isExternal(task) {
-    return Boolean(task && (task.googleCalendarExternal || task.syncTarget === 'external-calendar'));
+    return Boolean(task && (task.googleCalendarExternal || task.syncTarget === 'external-calendar' || task.appleCalendarReadOnly));
   }
   function canDragTime(task) {
     return Boolean(task && !task.completed && !isExternal(task) && minutes(task.time) != null);

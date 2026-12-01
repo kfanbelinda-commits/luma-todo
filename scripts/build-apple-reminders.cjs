@@ -16,7 +16,7 @@ function build(arch) {
   const result = spawnSync(process.env.CC || 'clang', [
     '-arch', architectures[arch], '-mmacosx-version-min=14.0', '-O2',
     '-fobjc-arc', '-fblocks', '-bundle', '-Wl,-undefined,dynamic_lookup',
-    '-I', includeDir, '-framework', 'Foundation', '-framework', 'EventKit',
+    '-I', includeDir, '-framework', 'Foundation', '-framework', 'EventKit', '-framework', 'CoreGraphics',
     path.join(source, 'apple-reminders.m'), path.join(source, 'apple-events.m'), '-o', path.join(destination, 'apple-reminders.node'),
   ], { stdio: 'inherit' });
   if (result.error) throw result.error;

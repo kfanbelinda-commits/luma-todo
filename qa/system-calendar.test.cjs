@@ -120,6 +120,59 @@ test('switching an existing CalDAV link preserves identity and deletion review b
   assert.equal(entry.calendarUrl,calendar.url);
 });
 
+test('recurring and attendee events sync as read-only occurrences with calendar color and zero skipped warnings', async () => {
+  const calls = [];
+  const exchange = async (action, options = {}) => {
+    calls.push({ action, options });
+    if (action === 'events-status') {
+      return {
+        granted: true,
+        authorization: 'fullAccess',
+        calendars: [
+          { id: 'home', name: '个人', source: 'iCloud', color: '#e06c75' },
+          { id: 'flight', name: '飞行计划', source: 'iCloud', color: '#61afef' },
+        ],
+      };
+    }
+    if (action === 'events-list' && options.calendarId === 'home') {
+      return {
+        items: [
+          { id: 'rec-1', uid: 'cat-uid', marker: '', title: '提醒换猫砂盆', notes: '', dueDate: '2026-12-06', endDate: '2026-12-06', time: '09:00', endTime: '09:30', unsupported: true, cancelled: false, calendarColor: '#e06c75' },
+          { id: 'rec-1', uid: 'cat-uid', marker: '', title: '提醒换猫砂盆', notes: '', dueDate: '2026-12-13', endDate: '2026-12-13', time: '09:00', endTime: '09:30', unsupported: true, cancelled: false, calendarColor: '#e06c75' },
+          { id: 'evt-1', uid: 'plain-uid', marker: '', title: '单次日程', notes: '', dueDate: '2026-12-08', endDate: '2026-12-08', time: '', endTime: '', unsupported: false, cancelled: false, calendarColor: '#e06c75' },
+        ],
+      };
+    }
+    if (action === 'events-list' && options.calendarId === 'flight') {
+      return { items: [] };
+    }
+    return {};
+  };
+
+  const info = await status(exchange, { id: 'home', extraIds: ['flight'] });
+  assert.equal(info.calendars[0].color, '#e06c75');
+  assert.equal(info.calendars[1].color, '#61afef');
+
+  const result = await syncSystemCalendars(
+    { projects: [{ id: 'inbox', name: '收件箱', color: '#79a7ff' }], tasks: [] },
+    { id: 'home', extraIds: ['flight'] },
+    info,
+    exchange,
+    syncCalendar,
+    { uid: (id) => id, safeId: (id) => id, ensureProject() {} }
+  );
+
+  assert.equal(result.summary.unreadable, 0);
+  const ro = result.state.tasks.filter((t) => t.appleCalendarReadOnly);
+  assert.equal(ro.length, 2);
+  assert.deepEqual(ro.map((t) => t.dueDate).sort(), ['2026-12-06', '2026-12-13']);
+  assert.equal(ro[0].eventColor, '#e06c75');
+  assert.equal(ro[0].sourceProvider, 'apple');
+  const plain = result.state.tasks.find((t) => t.title === '单次日程');
+  assert.equal(plain.eventColor, '#e06c75');
+  assert.equal(Boolean(plain.appleCalendarReadOnly), false);
+});
+
 test('native calendar authorization honors the callback and keeps status checks passive', { skip: process.platform !== 'darwin' }, () => {
   const { execFileSync } = require('node:child_process');
   const { mkdtempSync, rmSync } = require('node:fs');
@@ -129,7 +182,7 @@ test('native calendar authorization honors the callback and keeps status checks 
   try {
     const executable = join(temporary, 'authorization');
     execFileSync('xcrun', ['clang', '-fobjc-arc', '-mmacosx-version-min=14.0',
-      '-framework', 'Foundation', '-framework', 'EventKit', join(__dirname, 'eventkit-authorization.m'), '-o', executable]);
+      '-framework', 'Foundation', '-framework', 'EventKit', '-framework', 'CoreGraphics', join(__dirname, 'eventkit-authorization.m'), '-o', executable]);
     execFileSync(executable);
   } finally {
     rmSync(temporary, { recursive: true, force: true });

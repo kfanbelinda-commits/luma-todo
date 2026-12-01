@@ -182,6 +182,7 @@ function normalizeState(input) {
     task.completed = Boolean(task.completed);
     task.googleCalendarExternal = Boolean(task.googleCalendarExternal || task.syncTarget === 'external-calendar');
     task.icloudExternal = Boolean(task.icloudExternal);
+    task.appleCalendarReadOnly = Boolean(task.appleCalendarReadOnly);
     task.itemType = (task.itemType === 'event' || task.googleCalendarExternal || task.icloudExternal) ? 'event' : 'todo';
     task.projectId ??= 'inbox';
     task.syncTarget ??= task.itemType === 'event' ? 'calendar' : 'tasks';
@@ -347,6 +348,7 @@ function localResizableCalendarEvent(task) {
   return Boolean(task
     && isCalendarEvent(task)
     && !task.googleCalendarExternal
+    && !task.appleCalendarReadOnly
     && task.syncTarget !== 'external-calendar');
 }
 
@@ -1082,12 +1084,13 @@ function renderCalendar() {
       const endsSegment = key === endDate || weekdayIndex === 6;
       const segment = document.createElement('div');
       const external = Boolean(task.googleCalendarExternal || task.syncTarget === 'external-calendar');
-      segment.className = `calendar-span-event${beginsSegment ? ' span-left-round' : ''}${endsSegment ? ' span-right-round' : ''}${external ? ' google-calendar-event readonly' : ''}${calendarEventResizeState?.taskId === task.id ? ' event-resizing' : ''}`;
+      const appleReadOnly = Boolean(task.appleCalendarReadOnly);
+      segment.className = `calendar-span-event${beginsSegment ? ' span-left-round' : ''}${endsSegment ? ' span-right-round' : ''}${external ? ' google-calendar-event readonly' : (appleReadOnly ? ' readonly' : '')}${calendarEventResizeState?.taskId === task.id ? ' event-resizing' : ''}`;
       segment.style.setProperty('--event-color', eventColorFor(task));
       segment.textContent = beginsSegment ? `${task.time ? `${task.time} ` : ''}${task.title}` : '';
       if (key === task.dueDate) addCalendarEventResizeHandle(segment, task, 'start');
       if (key === endDate) addCalendarEventResizeHandle(segment, task, 'end');
-      segment.title = `${task.title} · ${eventRangeLabel(task)}${external ? ' · Google Calendar' : ''}`;
+      segment.title = `${task.title} · ${eventRangeLabel(task)}${external ? ' · Google Calendar' : (appleReadOnly ? ` · ${task.icloudCalendarName || 'Apple 日历'}（只读）` : '')}`;
       bindCalendarEventMove(segment, task, key);
       if (segment.draggable) segment.title += ' · 拖动主体移动日期，两端调整范围';
       segment.addEventListener('click', (clickEvent) => {
@@ -1455,7 +1458,9 @@ function renderCalendarDetail() {
   } else {
     schedules.forEach((task) => {
       const googleExternal = Boolean(task.googleCalendarExternal || task.syncTarget === 'external-calendar');
+      const appleReadOnly = Boolean(task.appleCalendarReadOnly);
       const appleExternal = Boolean(task.icloudExternal);
+      const readOnly = googleExternal || appleReadOnly;
       const row = document.createElement('button');
       row.type = 'button';
       row.className = 'calendar-detail-schedule event-detail-row';
@@ -1466,9 +1471,9 @@ function renderCalendarDetail() {
         <span class="calendar-detail-task-title">${escapeAttribute(task.title)}</span>
         <span class="calendar-detail-project">${escapeAttribute(googleExternal ? (task.googleCalendarName || 'Google Calendar') : (appleExternal ? (task.icloudCalendarName || 'Apple 日历') : '日程'))}</span>
       `;
-      row.title = googleExternal ? '来自 Google Calendar（只读）' : (appleExternal ? '来自 Apple 日历 · 点击编辑' : '点击编辑日程');
-      row.classList.toggle('readonly', googleExternal);
-      if (!googleExternal) row.addEventListener('click', () => openCalendarTaskDialog(task.dueDate, 'event', task.id));
+      row.title = googleExternal ? '来自 Google Calendar（只读）' : (appleReadOnly ? '来自 Apple 日历（周期/邀请日程，只读）' : (appleExternal ? '来自 Apple 日历 · 点击编辑' : '点击编辑日程'));
+      row.classList.toggle('readonly', readOnly);
+      if (!readOnly) row.addEventListener('click', () => openCalendarTaskDialog(task.dueDate, 'event', task.id));
       scheduleHost.appendChild(row);
     });
   }
@@ -1504,7 +1509,7 @@ function renderCalendarDetail() {
 
 async function moveTaskToDate(taskId, dateKey, anchorDate) {
   const task = state.tasks.find((item) => item.id === taskId);
-  if (!task || task.completed || task.googleCalendarExternal || task.syncTarget === 'external-calendar') return;
+  if (!task || task.completed || task.googleCalendarExternal || task.appleCalendarReadOnly || task.syncTarget === 'external-calendar') return;
   if (isCalendarEvent(task)) {
     const days = Math.round((fromDateKey(dateKey) - fromDateKey(anchorDate || task.dueDate)) / 86400000);
     if (!Number.isFinite(days) || days === 0) return;
@@ -3332,7 +3337,15 @@ function renderSystemCalendarExtras() {
     const badge = document.createElement('span');
     badge.className = 'system-calendar-extra-badge';
     badge.textContent = '默认';
-    primaryItem.append(box, text, badge);
+    if (primaryCalendar.color) {
+      const dot = document.createElement('span');
+      dot.className = 'system-calendar-extra-dot';
+      dot.setAttribute('aria-hidden', 'true');
+      dot.style.setProperty('--cal-dot-color', primaryCalendar.color);
+      primaryItem.append(box, dot, text, badge);
+    } else {
+      primaryItem.append(box, text, badge);
+    }
     rows.push(primaryItem);
   }
   for (const calendar of others) {
@@ -3350,7 +3363,15 @@ function renderSystemCalendarExtras() {
     const text = document.createElement('span');
     text.className = 'system-calendar-extra-name';
     text.textContent = calendar.name || '未命名日历';
-    item.append(box, text);
+    if (calendar.color) {
+      const dot = document.createElement('span');
+      dot.className = 'system-calendar-extra-dot';
+      dot.setAttribute('aria-hidden', 'true');
+      dot.style.setProperty('--cal-dot-color', calendar.color);
+      item.append(box, dot, text);
+    } else {
+      item.append(box, text);
+    }
     item.addEventListener('click', async (event) => {
       event.preventDefault();
       event.stopPropagation();

@@ -212,10 +212,11 @@
   }
 
   function isGoogleReadOnly(task) {
-    return Boolean(task?.googleCalendarExternal || task?.syncTarget === 'external-calendar');
+    return Boolean(task?.googleCalendarExternal || task?.syncTarget === 'external-calendar' || task?.appleCalendarReadOnly);
   }
 
   function calendarItemSourceLabel(task) {
+    if (task?.appleCalendarReadOnly) return task.icloudCalendarName || 'Apple 日历';
     if (isGoogleReadOnly(task)) return task.googleCalendarName || 'Google Calendar';
     if (task?.icloudExternal) return task.icloudCalendarName || 'Apple 日历';
     return typeof isCalendarEvent === 'function' && isCalendarEvent(task) ? 'Luma 日程' : 'Luma 待办';

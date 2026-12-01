@@ -1,5 +1,26 @@
+#import <CoreGraphics/CoreGraphics.h>
 #import <EventKit/EventKit.h>
 #import <Foundation/Foundation.h>
+
+static NSString *hexColor(CGColorRef cgColor) {
+    if (!cgColor) return @"";
+    CGColorSpaceRef srgb = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+    if (!srgb) return @"";
+    CGColorRef converted = CGColorCreateCopyByMatchingToColorSpace(srgb, kCGRenderingIntentDefault, cgColor, NULL);
+    CGColorSpaceRelease(srgb);
+    if (!converted) return @"";
+    const CGFloat *comps = CGColorGetComponents(converted);
+    size_t count = CGColorGetNumberOfComponents(converted);
+    NSString *result = @"";
+    if (comps && count >= 3) {
+        int r = (int)llround(fmin(1.0, fmax(0.0, comps[0])) * 255.0);
+        int g = (int)llround(fmin(1.0, fmax(0.0, comps[1])) * 255.0);
+        int b = (int)llround(fmin(1.0, fmax(0.0, comps[2])) * 255.0);
+        result = [NSString stringWithFormat:@"#%02x%02x%02x", r, g, b];
+    }
+    CGColorRelease(converted);
+    return result;
+}
 
 static NSDictionary *errorResult(NSString *message) { return @{@"error": message}; }
 
@@ -31,6 +52,7 @@ static NSDictionary *record(EKEvent *event) {
         @"time": event.allDay ? @"" : [clock stringFromDate:event.startDate] ?: @"",
         @"endTime": event.allDay ? @"" : [clock stringFromDate:end] ?: @"",
         @"modified": @(event.lastModifiedDate.timeIntervalSince1970),
+        @"calendarColor": hexColor(event.calendar.CGColor),
         @"unsupported": @(event.hasRecurrenceRules || event.isDetached || event.hasAttendees || event.organizer != nil),
         @"cancelled": @(event.status == EKEventStatusCanceled)};
 }
@@ -78,7 +100,7 @@ static NSDictionary *exchangeWithStore(NSDictionary *cmd, Class storeClass) {
         NSMutableArray *calendars = [NSMutableArray array];
         if (fullAccess) {
             for (EKCalendar *c in [store calendarsForEntityType:EKEntityTypeEvent]) {
-                if (writable(c)) [calendars addObject:@{@"id":c.calendarIdentifier, @"name":c.title ?: @"", @"source":c.source.title ?: @""}];
+                if (writable(c)) [calendars addObject:@{@"id":c.calendarIdentifier, @"name":c.title ?: @"", @"source":c.source.title ?: @"", @"color":hexColor(c.CGColor)}];
             }
         }
         return @{@"granted":@(fullAccess), @"authorization":accessName(access), @"calendars":calendars};

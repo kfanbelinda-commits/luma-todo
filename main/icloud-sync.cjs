@@ -171,7 +171,7 @@ async function syncCalendar(state, calendar, io, options = {}) {
   };
   const consume = (remote) => { if (remote) consumed.add(remote.href); };
   const eligible = (task) => task && allowedTypes.includes(task.itemType)
-    && !task.googleCalendarExternal && task.syncTarget !== 'external-calendar'
+    && !task.googleCalendarExternal && !task.appleCalendarReadOnly && task.syncTarget !== 'external-calendar'
     && (!task.icloudCalendarUrl || task.icloudCalendarUrl === calendar.url);
   // A valid REPORT can still omit a resource. Only a direct GET may establish
   // absence; transport errors and unknown legacy addresses must preserve data.

@@ -4222,6 +4222,13 @@ html[data-theme="light"] .sync-note-warn {
   font-size: 10px;
   opacity: .62;
 }
+.system-calendar-extra-dot {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 8px;
+  border-radius: 50%;
+  background: var(--cal-dot-color, #91a9c7);
+}
 .system-calendar-extra-check {
   width: 13px;
   height: 13px;
