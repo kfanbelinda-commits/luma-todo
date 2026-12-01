@@ -55,19 +55,23 @@ if (DEMO_MODE && process.env.LUMA_DEMO_DATA_DIR) {
 
 const COMPACT = { width: 410, height: 550 };
 const EXPANDED = { width: 1040, height: 660 };
-const WIDGET = { width: 296, height: 410 };
+const WIDGET_LAYOUTS = {
+  calendar: { width: 488, height: 328, minWidth: 400, minHeight: 260 },
+  editorial: { width: 324, height: 468, minWidth: 272, minHeight: 320 },
+};
 let mainWindow;
 let tray;
 let isExpanded = false;
 let isWidgetMode = false;
+let widgetLayout = 'calendar';
 let resizeSession = null;
 let compactBounds = null;
 let expandedBounds = null;
-let widgetBounds = null;
+let widgetBoundsByLayout = {};
 let expandedCalendarWidth = null;
 let compactDisplayState = null;
 let expandedDisplayState = null;
-let widgetDisplayState = null;
+let widgetDisplayStateByLayout = {};
 let updateCheckTimer = null;
 let autoUpdaterRef = null;
 let macUpdaterRef = null;
@@ -2367,8 +2371,8 @@ function saveWindowState() {
   const current = mainWindow.getBounds();
   const displayState = displayStateForBounds(current);
   if (isWidgetMode) {
-    widgetBounds = current;
-    widgetDisplayState = displayState;
+    widgetBoundsByLayout[widgetLayout] = current;
+    widgetDisplayStateByLayout[widgetLayout] = displayState;
   } else if (isExpanded) {
     expandedBounds = current;
     expandedDisplayState = displayState;
@@ -2384,11 +2388,11 @@ function saveWindowState() {
   fs.writeFileSync(windowStatePath(), JSON.stringify({
     compactBounds,
     expandedBounds,
-    widgetBounds,
+    widgetBoundsByLayout,
     expandedCalendarWidth,
     compactDisplayState,
     expandedDisplayState,
-    widgetDisplayState,
+    widgetDisplayStateByLayout,
   }, null, 2), 'utf8');
 }
 
@@ -2471,7 +2475,9 @@ function createWindow() {
   isPinnedAlwaysOnTop = startupAlwaysOnTop;
   compactBounds = savedState.compactBounds || null;
   expandedBounds = savedState.expandedBounds || null;
-  widgetBounds = savedState.widgetBounds || null;
+  widgetBoundsByLayout = savedState.widgetBoundsByLayout && typeof savedState.widgetBoundsByLayout === 'object'
+    ? { ...savedState.widgetBoundsByLayout }
+    : {};
   expandedCalendarWidth = Number.isFinite(Number(savedState.expandedCalendarWidth)) && Number(savedState.expandedCalendarWidth) >= 440
     ? Math.round(Number(savedState.expandedCalendarWidth))
     : (expandedBounds && compactBounds && expandedBounds.width > compactBounds.width + 300
@@ -2479,7 +2485,9 @@ function createWindow() {
       : null);
   compactDisplayState = savedState.compactDisplayState || null;
   expandedDisplayState = savedState.expandedDisplayState || null;
-  widgetDisplayState = savedState.widgetDisplayState || null;
+  widgetDisplayStateByLayout = savedState.widgetDisplayStateByLayout && typeof savedState.widgetDisplayStateByLayout === 'object'
+    ? { ...savedState.widgetDisplayStateByLayout }
+    : {};
   const initialSize = compactBounds
     ? { width: Math.max(330, compactBounds.width), height: Math.max(420, compactBounds.height) }
     : COMPACT;
@@ -3004,14 +3012,17 @@ trustedHandle('window:set-expanded', (_event, payload) => {
   return mainWindow.getBounds();
 });
 
-trustedHandle('window:set-widget-mode', (_event, enabled) => {
-  const nextWidget = Boolean(enabled);
-  if (!mainWindow || mainWindow.isDestroyed()) return { enabled: false };
+trustedHandle('window:set-widget-mode', (_event, payload) => {
+  const isObj = typeof payload === 'object' && payload !== null;
+  const nextWidget = isObj ? Boolean(payload.enabled) : Boolean(payload);
+  const nextLayout = isObj && payload.layout === 'editorial' ? 'editorial' : (isObj && payload.layout === 'calendar' ? 'calendar' : widgetLayout);
+  if (!mainWindow || mainWindow.isDestroyed()) return { enabled: false, layout: widgetLayout };
   const current = mainWindow.getBounds();
   const displayState = displayStateForBounds(current);
-  if (isWidgetMode) {
-    widgetBounds = current;
-    widgetDisplayState = displayState;
+  const wasWidget = isWidgetMode;
+  if (wasWidget) {
+    widgetBoundsByLayout[widgetLayout] = current;
+    widgetDisplayStateByLayout[widgetLayout] = displayState;
   } else if (isExpanded) {
     expandedBounds = current;
     expandedDisplayState = displayState;
@@ -3020,17 +3031,27 @@ trustedHandle('window:set-widget-mode', (_event, enabled) => {
     compactDisplayState = displayState;
   }
   isWidgetMode = nextWidget;
+  widgetLayout = nextLayout;
   if (isWidgetMode) {
     isExpanded = false;
     privateExtensionWindows.hideAll();
-    const size = widgetBounds
-      ? { width: Math.max(248, widgetBounds.width), height: Math.max(280, widgetBounds.height) }
-      : WIDGET;
+    const spec = WIDGET_LAYOUTS[widgetLayout] || WIDGET_LAYOUTS.calendar;
+    const savedBounds = widgetBoundsByLayout[widgetLayout] || null;
+    const savedDisplay = widgetDisplayStateByLayout[widgetLayout] || null;
+    const size = savedBounds
+      ? { width: Math.max(spec.minWidth, savedBounds.width), height: Math.max(spec.minHeight, savedBounds.height) }
+      : { width: spec.width, height: spec.height };
     const area = screen.getDisplayMatching(current).workArea;
-    const pos = widgetBounds
-      ? windowPosition(size, widgetBounds, widgetDisplayState)
-      : { x: Math.round(area.x + area.width - size.width - 24), y: Math.round(area.y + 28) };
-    mainWindow.setMinimumSize(248, 280);
+    let pos;
+    if (savedBounds) {
+      pos = windowPosition(size, savedBounds, savedDisplay);
+    } else if (wasWidget) {
+      const right = Math.min(current.x + current.width, area.x + area.width - 8);
+      pos = clampWindowPosition({ x: right - size.width, y: current.y }, size, area);
+    } else {
+      pos = { x: Math.round(area.x + area.width - size.width - 24), y: Math.round(area.y + 28) };
+    }
+    mainWindow.setMinimumSize(spec.minWidth, spec.minHeight);
     mainWindow.setBounds({ ...pos, ...size }, false);
     if (IS_MAC) mainWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: false });
   } else {
@@ -3045,7 +3066,7 @@ trustedHandle('window:set-widget-mode', (_event, enabled) => {
   updateWindowZoom();
   mainWindow.webContents.invalidate();
   saveWindowState();
-  return { enabled: isWidgetMode, bounds: mainWindow.getBounds() };
+  return { enabled: isWidgetMode, layout: widgetLayout, bounds: mainWindow.getBounds() };
 });
 
 trustedHandle('window:set-always-on-top', async (_event, enabled) => {
@@ -3063,8 +3084,9 @@ function applyWindowResize({ edge, origin, bounds }, cursor) {
   const dx = cursor.x - origin.x;
   const dy = cursor.y - origin.y;
   const area = screen.getDisplayMatching(bounds).workArea;
-  const minWidth = isWidgetMode ? 248 : (isExpanded ? 760 : 330);
-  const minHeight = isWidgetMode ? 280 : 420;
+  const widgetSpec = WIDGET_LAYOUTS[widgetLayout] || WIDGET_LAYOUTS.calendar;
+  const minWidth = isWidgetMode ? widgetSpec.minWidth : (isExpanded ? 760 : 330);
+  const minHeight = isWidgetMode ? widgetSpec.minHeight : 420;
   const next = { ...bounds };
 
   if (edge.includes('e')) next.width = Math.max(minWidth, Math.min(area.x + area.width - bounds.x, bounds.width + dx));

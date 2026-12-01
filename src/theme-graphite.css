@@ -786,7 +786,7 @@ html[data-theme="light"] .task-list.empty {
   border-color: rgba(58,71,92,.14);
   background: rgba(255,255,255,.18);
 }
-html[data-theme="light"] .task-item { border-bottom-color: rgba(58,71,92,.08); }
+html[data-theme="light"] .task-item { border-bottom: 0; }
 html[data-theme="light"] .task-item:hover { background: rgba(255,255,255,.54); }
 html[data-theme="light"] .empty-category-note { color: #788394; }
 html[data-theme="light"] .task-time {
@@ -975,12 +975,11 @@ select:focus-visible {
   gap: 7px;
   padding: 5px 6px;
   border: 0;
-  border-bottom: 1px solid rgba(255,255,255,.035);
+  border-bottom: 0;
   border-radius: 0;
   background: transparent;
   transform: none;
 }
-.task-item:last-child { border-bottom: 0; }
 .task-drag-handle,
 .project-drag-handle {
   color: var(--muted);
@@ -2602,12 +2601,11 @@ html[data-theme="light"] .new-project-button:hover {
 
 /* Todo rows use neutral hover only; project colors remain semantic accents. */
 html[data-theme="light"] .task-item {
-  border-color: var(--luma-stroke-3);
+  border-bottom: 0;
 }
 html[data-theme="light"] .task-item:hover,
 html[data-theme="light"] .task-item:focus-within,
 html[data-theme="light"] .task-item.menu-open {
-  border-color: var(--luma-stroke-3);
   background: rgba(0,0,0,.025);
 }
 
@@ -2641,9 +2639,8 @@ html[data-theme="light"] .calendar-panel {
 
 /* Keep structure visible through very light neutral separators. */
 html[data-theme="light"] .calendar-panel .calendar-grid,
-html[data-theme="light"] .calendar-panel .calendar-day,
-html[data-theme="light"] .task-item {
-  border-color: #eeeeee;
+html[data-theme="light"] .calendar-panel .calendar-day {
+  border-color: rgba(36, 42, 52, calc(0.05 + 0.06 * var(--panel-opacity, 0.88)));
 }
 
 html[data-theme="light"] .calendar-panel .calendar-day.muted {
@@ -4586,6 +4583,27 @@ html[data-theme="light"] .calendar-detail-add {
 .settings-modal .modal-title h3 {
   font-size: 16px;
   line-height: 22px;
+}
+
+/* Subtle category dividers only when expanded; collapsed groups stay lineless. */
+.task-item,
+html[data-theme="light"] .task-item {
+  border-bottom: 0;
+}
+.project-group:not(.collapsed):not(:last-child) {
+  padding-bottom: 10px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid rgba(255, 255, 255, calc(0.05 + 0.05 * var(--panel-opacity, 0.88)));
+}
+html[data-theme="light"] .project-group:not(.collapsed):not(:last-child) {
+  border-bottom-color: rgba(36, 42, 52, calc(0.045 + 0.055 * var(--panel-opacity, 0.88)));
+}
+html[data-theme="light"][data-palette="warm"] .project-group:not(.collapsed):not(:last-child) {
+  border-bottom-color: rgba(160, 140, 112, calc(0.12 + 0.14 * var(--panel-opacity, 0.88)));
+}
+.project-menu {
+  width: 196px;
+  padding: 6px;
 }
 
 

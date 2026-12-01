@@ -170,30 +170,66 @@
         </section>
       </section>
 
-      <section id="widgetPanel" class="widget-panel panel" aria-hidden="true" hidden>
-        <span class="widget-tape" aria-hidden="true"></span>
-        <header class="widget-header drag-region">
-          <div class="widget-date-group">
-            <h2 id="widgetDateTitle" class="widget-date-title">11月30日 周一</h2>
-            <span id="widgetDateLunar" class="widget-date-lunar"></span>
-          </div>
-          <button id="widgetExitButton" class="widget-exit-button no-drag" type="button" title="返回完整 Luma" aria-label="返回完整 Luma">
+      <section id="widgetPanel" class="widget-panel panel" data-widget-layout="calendar" aria-hidden="true" hidden>
+        <div class="widget-toolbar no-drag">
+          <button id="widgetLayoutToggle" class="widget-tool-button" type="button" title="切换便签样式（双栏月历 / 竖排印刷）" aria-label="切换便签样式">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M10 4v16"/></svg>
+          </button>
+          <button id="widgetExitButton" class="widget-tool-button" type="button" title="返回完整 Luma" aria-label="返回完整 Luma">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
           </button>
-        </header>
-        <div class="widget-scroll">
-          <div class="widget-section">
-            <span class="widget-section-tag">今日日程</span>
-            <div id="widgetScheduleList" class="widget-list"></div>
-          </div>
-          <div class="widget-section">
-            <span class="widget-section-tag">今日待办</span>
-            <div id="widgetTodoList" class="widget-list"></div>
+        </div>
+
+        <!-- Layout 2: Fantastical-style Horizontal Calendar + Multi-day Agenda & Todos -->
+        <div id="widgetCalendarView" class="widget-cal-view">
+          <aside class="widget-cal-left drag-region">
+            <div id="widgetCalMonthWeek" class="widget-cal-month-week">12月 · 周二</div>
+            <div id="widgetCalDayNum" class="widget-cal-day-num">1</div>
+            <div id="widgetCalLunar" class="widget-cal-lunar">农历十月廿三</div>
+            <div class="widget-mini-cal no-drag">
+              <div class="widget-mini-weekdays" aria-hidden="true">
+                <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span>
+              </div>
+              <div id="widgetMiniGrid" class="widget-mini-grid"></div>
+            </div>
+          </aside>
+          <div class="widget-cal-right">
+            <div class="widget-cal-drag-bar drag-region" aria-hidden="true"></div>
+            <div id="widgetAgendaScroll" class="widget-scroll widget-agenda-scroll"></div>
+            <div class="widget-quick-add no-drag">
+              <span class="widget-quick-plus" aria-hidden="true">＋</span>
+              <input id="widgetCalQuickInput" class="widget-quick-input" autocomplete="off" placeholder="记一条待办…" aria-label="快速添加今日待办" />
+            </div>
           </div>
         </div>
-        <div class="widget-quick-add no-drag">
-          <span class="widget-quick-plus" aria-hidden="true">＋</span>
-          <input id="widgetQuickInput" class="widget-quick-input" autocomplete="off" placeholder="记一条待办…" aria-label="快速添加今日待办" />
+
+        <!-- Layout 3: Moleskine Timepage-style Vertical Editorial Card -->
+        <div id="widgetEditorialView" class="widget-ed-view" hidden>
+          <aside class="widget-ed-rail drag-region">
+            <div class="widget-ed-date">
+              <span id="widgetEdMonth" class="widget-ed-num">12</span>
+              <span id="widgetEdDay" class="widget-ed-num">01</span>
+            </div>
+            <div id="widgetEdWeekday" class="widget-ed-sub">周二</div>
+            <div id="widgetEdLunar" class="widget-ed-sub widget-ed-lunar">十月廿三</div>
+          </aside>
+          <div class="widget-ed-main">
+            <div class="widget-ed-drag-bar drag-region" aria-hidden="true"></div>
+            <div class="widget-scroll widget-ed-scroll">
+              <div class="widget-section">
+                <span class="widget-section-label">近期日程</span>
+                <div id="widgetScheduleList" class="widget-list"></div>
+              </div>
+              <div class="widget-section">
+                <span class="widget-section-label">今日待办</span>
+                <div id="widgetTodoList" class="widget-list"></div>
+              </div>
+            </div>
+            <div class="widget-quick-add no-drag">
+              <span class="widget-quick-plus" aria-hidden="true">＋</span>
+              <input id="widgetQuickInput" class="widget-quick-input" autocomplete="off" placeholder="记一条…" aria-label="快速添加今日待办" />
+            </div>
+          </div>
         </div>
       </section>
     </main>
@@ -207,6 +243,15 @@
         <button data-reminder="60">1 小时</button>
         <button data-reminder="none">不提醒</button>
       </div>
+    </div>
+
+    <div id="projectMenu" class="task-menu project-menu hidden" role="menu" aria-hidden="true">
+      <button id="projectCompletedAction" class="task-menu-action" type="button">
+        <span id="projectCompletedLabel">显示已完成</span><small id="projectCompletedCount"></small>
+      </button>
+      <button id="projectEditAction" class="task-menu-action" type="button">
+        <span>编辑分类</span>
+      </button>
     </div>
 
     <div id="taskMenu" class="task-menu hidden" role="menu" aria-hidden="true">

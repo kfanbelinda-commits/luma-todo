@@ -37,7 +37,8 @@ test('macOS top-left close buttons, unified UI/date font stack, and category pro
   assert.match(html, /<header class="topbar drag-region">\s*<button id="macHideButton"/);
   assert.match(html, /<header class="calendar-header drag-region">\s*<button id="calendarHideButton"/);
   assert.equal(appJs.includes('class="project-progress"'), false);
-  assert.equal(appJs.includes('已完成 ${completed.length}'), true);
+  assert.equal(appJs.includes('openProjectMenu('), true);
+  assert.equal(html.includes('id="projectCompletedAction"'), true);
   assert.match(stylesCss, /--ui-font:[^;]*-apple-system[^;]*PingFang SC/);
   assert.match(graphiteCss, /font-family:\s*var\(--ui-font\)/);
   assert.match(graphiteCss, /html\[data-platform="darwin"\]\s+#hideButton\s*\{\s*display:\s*none\s*!important;/);

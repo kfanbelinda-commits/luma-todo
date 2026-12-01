@@ -54,6 +54,7 @@ const seedState = {
 let state = structuredClone(seedState);
 let expanded = false;
 let widgetMode = false;
+let widgetLayout = 'calendar';
 let calendarCursor = new Date();
 calendarCursor.setDate(1);
 let taskDateFilter = null;
@@ -78,6 +79,7 @@ let editingScheduleTaskId = null;
 let activeQuickProjectId = null;
 let highlightedTaskId = null;
 let activeTaskMenuId = null;
+let activeProjectMenuId = null;
 let projectCreationTaskId = null;
 let calendarTransitioning = false;
 let opacitySaveTimer = null;
@@ -140,6 +142,7 @@ function normalizeState(input) {
   delete input.settings.desktopPinned;
   input.settings.lightMode = Boolean(input.settings.lightMode);
   input.settings.widgetMode = Boolean(input.settings.widgetMode);
+  input.settings.widgetLayout = input.settings.widgetLayout === 'editorial' ? 'editorial' : 'calendar';
   input.settings.lifeLogEnabled = input.settings.lifeLogEnabled !== false;
   if (typeof LumaAppearance !== 'undefined') Object.assign(input.settings, LumaAppearance.normalize(input.settings));
   else if (input.settings.palette != null) input.settings.palette = String(input.settings.palette);
@@ -695,7 +698,7 @@ function renderProjects() {
       <header class="project-header">
         <div class="project-title" role="button" tabindex="0" draggable="${!isMac}" aria-expanded="${String(!projectCollapsed)}" title="点击展开或收起，双击编辑分类">${isMac ? '<span class="project-drag-handle no-drag" data-list-drag="project" title="拖动调整分类顺序" aria-hidden="true">⠿</span>' : ''}<span class="project-color-dot" aria-hidden="true"></span><span class="project-name">${escapeAttribute(project.name)}</span><button class="project-collapse" type="button" tabindex="-1" aria-hidden="true"></button></div>
         <div class="project-header-actions">
-          <button class="project-more" type="button" aria-label="编辑分类 ${escapeAttribute(project.name)}" title="编辑分类"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="8" r="1.15"/><circle cx="8" cy="8" r="1.15"/><circle cx="12.5" cy="8" r="1.15"/></svg></button>
+          <button class="project-more" type="button" aria-label="分类选项 ${escapeAttribute(project.name)}" aria-expanded="${String(activeProjectMenuId === project.id)}" title="分类选项"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="8" r="1.15"/><circle cx="8" cy="8" r="1.15"/><circle cx="12.5" cy="8" r="1.15"/></svg></button>
           <button class="project-add-task" type="button" aria-label="在${escapeAttribute(project.name)}中添加待办" title="添加待办"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" aria-hidden="true"><path d="M4 8h8M8 4v8"/></svg></button>
         </div>
       </header>
@@ -704,7 +707,7 @@ function renderProjects() {
         <input class="project-quick-input" autocomplete="off" aria-label="在${escapeAttribute(project.name)}中添加待办" placeholder="在此分类中快速添加待办…" />
         <button class="project-quick-submit" type="button" aria-label="添加到${escapeAttribute(project.name)}">＋</button>
       </div>` : ''}
-      ${completed.length ? `<button class="completed-toggle" type="button" aria-expanded="${String(expandedCompleted.has(project.id))}" title="${expandedCompleted.has(project.id) ? '收起已完成任务' : '展开已完成任务'}"><span class="completed-toggle-check" aria-hidden="true">✓</span><span>已完成 ${completed.length}</span></button><div class="completed-list ${expandedCompleted.has(project.id) ? '' : 'collapsed'}"></div>` : ''}`;
+      ${completed.length ? `<div class="completed-list ${expandedCompleted.has(project.id) ? '' : 'collapsed'}"></div>` : ''}`;
 
     const list = group.querySelector('.task-list');
     active.forEach((task) => list.appendChild(taskElement(task)));
@@ -727,10 +730,6 @@ function renderProjects() {
 
     const completedList = group.querySelector('.completed-list');
     if (completedList) completed.forEach((task) => completedList.appendChild(taskElement(task)));
-    group.querySelector('.completed-toggle')?.addEventListener('click', () => {
-      expandedCompleted.has(project.id) ? expandedCompleted.delete(project.id) : expandedCompleted.add(project.id);
-      renderProjects();
-    });
     const projectTitle = group.querySelector('.project-title');
     const collapseButton = group.querySelector('.project-collapse');
     let projectTitleClickTimer = null;
@@ -815,7 +814,10 @@ function renderProjects() {
       await reorderProject(draggedProjectId, project.id, after);
       draggedProjectId = null;
     });
-    group.querySelector('.project-more').addEventListener('click', () => openProjectDialog(project.id));
+    group.querySelector('.project-more').addEventListener('click', (event) => {
+      event.stopPropagation();
+      openProjectMenu(project.id, event.currentTarget, completed.length);
+    });
     const projectAddButton = group.querySelector('.project-add-task');
     projectAddButton.hidden = systemCalendarProject;
     projectAddButton.addEventListener('click', async () => {
@@ -1924,38 +1926,194 @@ function bindTimePickers() {
   $('#scheduleDialog')?.addEventListener('close', () => closeTimePickers());
 }
 
-function renderWidget() {
-  const panel = $('#widgetPanel');
-  if (!panel) return;
-  const todayKey = dayOffset(0);
-  const todayDate = fromDateKey(todayKey);
-  const lunar = formatLunarDate(todayDate);
-  const titleEl = $('#widgetDateTitle');
-  const lunarEl = $('#widgetDateLunar');
-  if (titleEl) titleEl.textContent = `${todayDate.getMonth() + 1}月${todayDate.getDate()}日 周${WEEKDAYS[todayDate.getDay()]}`;
+function widgetUpcomingSchedules(todayKey, limit = 8) {
+  const horizonKey = dayOffset(14);
+  return state.tasks
+    .filter((task) => {
+      if (task.completed || !isCalendarEvent(task) || !task.dueDate) return false;
+      const endKey = task.endDate || task.dueDate;
+      return endKey >= todayKey && task.dueDate <= horizonKey;
+    })
+    .map((task) => {
+      const coversToday = eventCoversDate(task, todayKey);
+      const sortDate = coversToday ? todayKey : task.dueDate;
+      return { task, coversToday, sortDate };
+    })
+    .sort((a, b) => {
+      if (a.sortDate !== b.sortDate) return a.sortDate.localeCompare(b.sortDate);
+      return (a.task.time || '99:99').localeCompare(b.task.time || '99:99');
+    })
+    .slice(0, limit);
+}
+
+function widgetTodayTodos(todayKey) {
+  const activeTodos = state.tasks
+    .filter((task) => !isCalendarEvent(task) && !task.completed && (!task.dueDate || task.dueDate <= todayKey))
+    .sort((a, b) => {
+      const aDue = a.dueDate || '9999-99-99';
+      const bDue = b.dueDate || '9999-99-99';
+      if (aDue !== bDue) return aDue.localeCompare(bDue);
+      return taskSort(a, b);
+    });
+  const doneTodayTodos = state.tasks
+    .filter((task) => !isCalendarEvent(task) && task.completed && (task.completedDate === todayKey || task.dueDate === todayKey))
+    .sort((a, b) => Number(b.updatedAt || 0) - Number(a.updatedAt || 0));
+  return [...activeTodos, ...doneTodayTodos];
+}
+
+async function openFullCalendarAt(dateKey) {
+  await setWidgetMode(false);
+  if (!expanded) await toggleExpanded(true);
+  openCalendarDetail(dateKey);
+}
+
+function renderWidgetCalendar(todayKey, todayDate, lunar) {
+  const monthWeekEl = $('#widgetCalMonthWeek');
+  const dayNumEl = $('#widgetCalDayNum');
+  const lunarEl = $('#widgetCalLunar');
+  if (monthWeekEl) monthWeekEl.textContent = `${todayDate.getMonth() + 1}月 · 周${WEEKDAYS[todayDate.getDay()]}`;
+  if (dayNumEl) dayNumEl.textContent = String(todayDate.getDate());
   if (lunarEl) lunarEl.textContent = lunar;
+
+  const miniGrid = $('#widgetMiniGrid');
+  if (miniGrid) {
+    const year = todayDate.getFullYear();
+    const month = todayDate.getMonth();
+    const first = new Date(year, month, 1);
+    const last = new Date(year, month + 1, 0);
+    const startOffset = (first.getDay() + 6) % 7;
+    const start = new Date(year, month, 1 - startOffset);
+    const totalCells = Math.ceil((startOffset + last.getDate()) / 7) * 7;
+    const activeEvents = state.tasks.filter((task) => !task.completed && isCalendarEvent(task) && task.dueDate);
+    miniGrid.innerHTML = '';
+    for (let i = 0; i < totalCells; i += 1) {
+      const date = new Date(start);
+      date.setDate(start.getDate() + i);
+      const key = toDateKey(date);
+      const inMonth = date.getMonth() === month;
+      const hasEvent = activeEvents.some((task) => eventCoversDate(task, key));
+      const cell = document.createElement('button');
+      cell.type = 'button';
+      cell.className = `widget-mini-cell${inMonth ? '' : ' is-muted'}${key === todayKey ? ' is-today' : ''}${hasEvent ? ' has-event' : ''}`;
+      cell.textContent = String(date.getDate());
+      cell.title = `${date.getMonth() + 1}月${date.getDate()}日 · 点击在完整日历中查看`;
+      cell.addEventListener('click', () => { void openFullCalendarAt(key); });
+      miniGrid.appendChild(cell);
+    }
+  }
+
+  const agendaHost = $('#widgetAgendaScroll');
+  if (!agendaHost) return;
+  agendaHost.innerHTML = '';
+
+  const tomorrowKey = dayOffset(1);
+  const schedules = widgetUpcomingSchedules(todayKey, 8);
+  const grouped = new Map();
+  schedules.forEach((entry) => {
+    if (!grouped.has(entry.sortDate)) grouped.set(entry.sortDate, []);
+    grouped.get(entry.sortDate).push(entry);
+  });
+
+  if (!grouped.size) {
+    const emptyGroup = document.createElement('div');
+    emptyGroup.className = 'widget-agenda-group';
+    emptyGroup.innerHTML = '<div class="widget-agenda-date">近期日程</div><p class="widget-empty">近期暂无日程</p>';
+    agendaHost.appendChild(emptyGroup);
+  } else {
+    for (const [dateKey, entries] of grouped.entries()) {
+      const groupEl = document.createElement('div');
+      groupEl.className = 'widget-agenda-group';
+      const d = fromDateKey(dateKey);
+      let dateHeader;
+      if (dateKey === todayKey) dateHeader = `今天 · ${d.getMonth() + 1}月${d.getDate()}日`;
+      else if (dateKey === tomorrowKey) dateHeader = `明天 · ${d.getMonth() + 1}月${d.getDate()}日`;
+      else dateHeader = `${d.getMonth() + 1}月${d.getDate()}日 周${WEEKDAYS[d.getDay()]}`;
+      const headerEl = document.createElement('div');
+      headerEl.className = 'widget-agenda-date';
+      headerEl.textContent = dateHeader;
+      groupEl.appendChild(headerEl);
+
+      entries.forEach(({ task, coversToday, sortDate }) => {
+        const isMultiDay = Boolean(task.endDate && task.endDate !== task.dueDate);
+        const isPill = coversToday || isMultiDay || !task.time;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `widget-agenda-event${isPill ? ' is-pill' : ''}`;
+        btn.style.setProperty('--event-color', eventColorFor(task));
+        const timeText = task.time || (isMultiDay ? '' : '全天');
+        const spanText = isMultiDay ? `${formatShortDate(task.dueDate)}–${formatShortDate(task.endDate)}` : '';
+        btn.innerHTML = `${timeText ? `<span class="widget-agenda-time">${escapeAttribute(timeText)}</span>` : ''}<span class="widget-agenda-title">${escapeAttribute(task.title)}</span>${spanText ? `<span class="widget-agenda-span">${escapeAttribute(spanText)}</span>` : ''}`;
+        btn.title = `${task.title} · ${eventRangeLabel(task)} · 点击在完整日历中查看`;
+        btn.addEventListener('click', () => { void openFullCalendarAt(sortDate); });
+        groupEl.appendChild(btn);
+      });
+      agendaHost.appendChild(groupEl);
+    }
+  }
+
+  const todos = widgetTodayTodos(todayKey);
+  const todoGroup = document.createElement('div');
+  todoGroup.className = 'widget-agenda-group';
+  const todoHeader = document.createElement('div');
+  todoHeader.className = 'widget-agenda-date';
+  todoHeader.textContent = '今日待办';
+  todoGroup.appendChild(todoHeader);
+  if (!todos.length) {
+    todoGroup.insertAdjacentHTML('beforeend', '<p class="widget-empty">今日待办已清空</p>');
+  } else {
+    todos.forEach((task) => {
+      const project = projectById(task.projectId);
+      const pendingCompletion = isTaskPendingCompletion(task.id);
+      const visuallyDone = task.completed || pendingCompletion;
+      const row = document.createElement('div');
+      row.className = `widget-cal-todo-row${visuallyDone ? ' is-done' : ''}`;
+      row.style.setProperty('--task-color', project.color);
+      const overdue = !visuallyDone && task.dueDate && task.dueDate < todayKey;
+      const metaText = overdue ? formatShortDate(task.dueDate) : (task.time || '');
+      row.innerHTML = `<button class="widget-cal-check" type="button" aria-label="${visuallyDone ? '恢复' : '完成'} ${escapeAttribute(task.title)}"></button><span class="widget-todo-title">${escapeAttribute(task.title)}</span>${metaText ? `<span class="widget-todo-meta${overdue ? ' is-overdue' : ''}">${escapeAttribute(metaText)}</span>` : '<span></span>'}`;
+      row.querySelector('.widget-cal-check').addEventListener('click', (event) => {
+        event.stopPropagation();
+        toggleTask(task.id);
+      });
+      todoGroup.appendChild(row);
+    });
+  }
+  agendaHost.appendChild(todoGroup);
+}
+
+function renderWidgetEditorial(todayKey, todayDate, lunar) {
+  const monthEl = $('#widgetEdMonth');
+  const dayEl = $('#widgetEdDay');
+  const weekdayEl = $('#widgetEdWeekday');
+  const lunarEl = $('#widgetEdLunar');
+  if (monthEl) monthEl.textContent = pad(todayDate.getMonth() + 1);
+  if (dayEl) dayEl.textContent = pad(todayDate.getDate());
+  if (weekdayEl) weekdayEl.textContent = `周${WEEKDAYS[todayDate.getDay()]}`;
+  if (lunarEl) lunarEl.textContent = lunar.replace(/^农历/, '');
 
   const scheduleHost = $('#widgetScheduleList');
   if (scheduleHost) {
-    const schedules = state.tasks
-      .filter((task) => !task.completed && isCalendarEvent(task) && eventCoversDate(task, todayKey))
-      .sort((a, b) => (a.time || '99:99').localeCompare(b.time || '99:99'));
+    const tomorrowKey = dayOffset(1);
+    const schedules = widgetUpcomingSchedules(todayKey, 8);
     scheduleHost.innerHTML = '';
     if (!schedules.length) {
-      scheduleHost.innerHTML = '<p class="widget-empty">今日暂无日程</p>';
+      scheduleHost.innerHTML = '<p class="widget-empty">近期暂无日程</p>';
     } else {
-      schedules.forEach((task) => {
+      schedules.forEach(({ task, coversToday, sortDate }) => {
         const row = document.createElement('button');
         row.type = 'button';
-        row.className = 'widget-schedule-row';
+        row.className = `widget-schedule-row${coversToday ? '' : ' is-upcoming'}`;
         row.style.setProperty('--event-color', eventColorFor(task));
-        row.innerHTML = `<span class="widget-schedule-time">${escapeAttribute(task.time || '全天')}</span><span class="widget-schedule-title">${escapeAttribute(task.title)}</span><span class="widget-schedule-dot" aria-hidden="true"></span>`;
-        row.title = `${task.title} · 点击在完整日历中查看`;
-        row.addEventListener('click', async () => {
-          await setWidgetMode(false);
-          if (!expanded) await toggleExpanded(true);
-          openCalendarDetail(todayKey);
-        });
+        let timeLabel;
+        if (coversToday) {
+          timeLabel = task.time || '全天';
+        } else {
+          const dayLabel = sortDate === tomorrowKey ? '明天' : formatShortDate(sortDate);
+          timeLabel = task.time ? `${dayLabel} ${task.time}` : dayLabel;
+        }
+        row.innerHTML = `<span class="widget-schedule-time">${escapeAttribute(timeLabel)}</span><span class="widget-schedule-title">${escapeAttribute(task.title)}</span><span class="widget-schedule-dot" aria-hidden="true"></span>`;
+        row.title = `${task.title} · ${eventRangeLabel(task)} · 点击在完整日历中查看`;
+        row.addEventListener('click', () => { void openFullCalendarAt(sortDate); });
         scheduleHost.appendChild(row);
       });
     }
@@ -1963,18 +2121,7 @@ function renderWidget() {
 
   const todoHost = $('#widgetTodoList');
   if (todoHost) {
-    const activeTodos = state.tasks
-      .filter((task) => !isCalendarEvent(task) && !task.completed && (!task.dueDate || task.dueDate <= todayKey))
-      .sort((a, b) => {
-        const aDue = a.dueDate || '9999-99-99';
-        const bDue = b.dueDate || '9999-99-99';
-        if (aDue !== bDue) return aDue.localeCompare(bDue);
-        return taskSort(a, b);
-      });
-    const doneTodayTodos = state.tasks
-      .filter((task) => !isCalendarEvent(task) && task.completed && (task.completedDate === todayKey || task.dueDate === todayKey))
-      .sort((a, b) => Number(b.updatedAt || 0) - Number(a.updatedAt || 0));
-    const items = [...activeTodos, ...doneTodayTodos];
+    const items = widgetTodayTodos(todayKey);
     todoHost.innerHTML = '';
     if (!items.length) {
       todoHost.innerHTML = '<p class="widget-empty">今日待办已清空</p>';
@@ -1999,13 +2146,40 @@ function renderWidget() {
   }
 }
 
-async function setWidgetMode(enabled, { save = true, syncWindow = true } = {}) {
+function renderWidget() {
+  const panel = $('#widgetPanel');
+  if (!panel) return;
+  const layout = widgetLayout === 'editorial' ? 'editorial' : 'calendar';
+  panel.dataset.widgetLayout = layout;
+  const calView = $('#widgetCalendarView');
+  const edView = $('#widgetEditorialView');
+  if (calView) calView.hidden = layout !== 'calendar';
+  if (edView) edView.hidden = layout !== 'editorial';
+  const layoutBtn = $('#widgetLayoutToggle');
+  if (layoutBtn) {
+    const nextLabel = layout === 'calendar' ? '切换为竖排印刷样式' : '切换为双栏月历样式';
+    layoutBtn.title = nextLabel;
+    layoutBtn.setAttribute('aria-label', nextLabel);
+  }
+  const todayKey = dayOffset(0);
+  const todayDate = fromDateKey(todayKey);
+  const lunar = formatLunarDate(todayDate);
+  if (layout === 'calendar') renderWidgetCalendar(todayKey, todayDate, lunar);
+  else renderWidgetEditorial(todayKey, todayDate, lunar);
+}
+
+async function setWidgetMode(enabled, { layout = widgetLayout, save = true, syncWindow = true } = {}) {
   const next = Boolean(enabled);
+  const nextLayout = layout === 'editorial' ? 'editorial' : 'calendar';
   widgetMode = next;
+  widgetLayout = nextLayout;
   state.settings.widgetMode = next;
+  state.settings.widgetLayout = nextLayout;
   if (next) {
     expanded = false;
     calendarDetailDate = null;
+    closeProjectMenu();
+    closeTaskMenu();
     window.LumaExtensions?.closeWindow?.();
     const settingsDlg = $('#settingsDialog');
     if (settingsDlg?.open) settingsDlg.close();
@@ -2016,6 +2190,7 @@ async function setWidgetMode(enabled, { save = true, syncWindow = true } = {}) {
   if (next) appEl?.classList.remove('expanded');
   document.documentElement.dataset.widget = next ? 'true' : 'false';
   if (panel) {
+    panel.dataset.widgetLayout = nextLayout;
     panel.hidden = !next;
     panel.setAttribute('aria-hidden', String(!next));
   }
@@ -2026,9 +2201,14 @@ async function setWidgetMode(enabled, { save = true, syncWindow = true } = {}) {
   }
   const toggle = $('#widgetModeToggle');
   if (toggle) toggle.checked = next;
-  if (syncWindow) await window.luma?.setWidgetMode?.(next);
+  if (syncWindow) await window.luma?.setWidgetMode?.({ enabled: next, layout: nextLayout });
   if (save) await persist({ scheduleReminders: false, scheduleIcloud: false });
   render();
+}
+
+async function toggleWidgetLayout() {
+  const nextLayout = widgetLayout === 'calendar' ? 'editorial' : 'calendar';
+  await setWidgetMode(true, { layout: nextLayout, save: true, syncWindow: true });
 }
 
 function render() {
@@ -2218,6 +2398,49 @@ async function reorderTask(draggedId, targetId, placeAfter, projectId) {
   });
   await persist();
   render();
+}
+
+function closeProjectMenu() {
+  activeProjectMenuId = null;
+  const menu = $('#projectMenu');
+  if (!menu) return;
+  menu.classList.add('hidden');
+  menu.setAttribute('aria-hidden', 'true');
+  document.querySelectorAll('.project-more[aria-expanded="true"]').forEach((button) => button.setAttribute('aria-expanded', 'false'));
+}
+
+function openProjectMenu(projectId, anchor, completedCount = 0) {
+  if (activeProjectMenuId === projectId && !$('#projectMenu')?.classList.contains('hidden')) {
+    closeProjectMenu();
+    return;
+  }
+  closeTaskMenu();
+  activeProjectMenuId = projectId;
+  document.querySelectorAll('.project-more[aria-expanded="true"]').forEach((button) => button.setAttribute('aria-expanded', 'false'));
+  anchor?.setAttribute('aria-expanded', 'true');
+  const showing = expandedCompleted.has(projectId);
+  const completedAction = $('#projectCompletedAction');
+  const completedLabel = $('#projectCompletedLabel');
+  const completedCountEl = $('#projectCompletedCount');
+  if (completedAction) completedAction.disabled = completedCount === 0;
+  if (completedLabel) {
+    completedLabel.textContent = completedCount === 0
+      ? '暂无已完成'
+      : (showing ? '隐藏已完成' : '显示已完成');
+  }
+  if (completedCountEl) completedCountEl.textContent = completedCount > 0 ? String(completedCount) : '';
+  const menu = $('#projectMenu');
+  if (!menu) return;
+  menu.classList.remove('hidden');
+  menu.setAttribute('aria-hidden', 'false');
+  requestAnimationFrame(() => {
+    const rect = anchor.getBoundingClientRect();
+    const menuRect = menu.getBoundingClientRect();
+    const left = Math.max(10, Math.min(rect.right - menuRect.width, window.innerWidth - menuRect.width - 10));
+    const top = Math.max(10, Math.min(rect.bottom + 6, window.innerHeight - menuRect.height - 10));
+    menu.style.left = `${left}px`;
+    menu.style.top = `${top}px`;
+  });
 }
 
 function closeTaskMenu() {
@@ -3449,12 +3672,15 @@ function bindEvents() {
   $('#quickInput').addEventListener('keydown', (event) => { if (event.key === 'Enter') addTask(); });
   $('#dateSummary').addEventListener('click', () => toggleExpanded());
   $('#widgetModeButton')?.addEventListener('click', () => setWidgetMode(!widgetMode));
+  $('#widgetLayoutToggle')?.addEventListener('click', () => { void toggleWidgetLayout(); });
   $('#widgetExitButton')?.addEventListener('click', () => setWidgetMode(false));
-  $('#widgetQuickInput')?.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter') {
-      event.preventDefault();
-      addTaskToProject('inbox', event.currentTarget);
-    }
+  ['#widgetQuickInput', '#widgetCalQuickInput'].forEach((selector) => {
+    $(selector)?.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        addTaskToProject('inbox', event.currentTarget);
+      }
+    });
   });
   window.luma?.onToggleWidgetMode?.(() => { void setWidgetMode(!widgetMode); });
   $('#pinWindowButton').addEventListener('click', toggleAlwaysOnTop);
@@ -3575,8 +3801,30 @@ function bindEvents() {
     closeTaskMenu();
     if (taskId) deleteTask(taskId);
   });
+  $('#projectCompletedAction')?.addEventListener('click', async () => {
+    const projectId = activeProjectMenuId;
+    closeProjectMenu();
+    if (!projectId) return;
+    if (expandedCompleted.has(projectId)) {
+      expandedCompleted.delete(projectId);
+    } else {
+      expandedCompleted.add(projectId);
+      if (collapsedProjects.delete(projectId)) {
+        state.settings.collapsedProjectIds = [...collapsedProjects];
+        await persist({ scheduleReminders: false, scheduleIcloud: false });
+      }
+    }
+    renderProjects();
+  });
+  $('#projectEditAction')?.addEventListener('click', () => {
+    const projectId = activeProjectMenuId;
+    closeProjectMenu();
+    if (projectId) openProjectDialog(projectId);
+  });
   document.addEventListener('click', (event) => {
     if (!$('#taskMenu').classList.contains('hidden') && !$('#taskMenu').contains(event.target) && !event.target.closest('.task-more')) closeTaskMenu();
+    const projectMenu = $('#projectMenu');
+    if (projectMenu && !projectMenu.classList.contains('hidden') && !projectMenu.contains(event.target) && !event.target.closest('.project-more')) closeProjectMenu();
   });
 
   document.querySelectorAll('[data-reminder]').forEach((button) => button.addEventListener('click', async () => {
@@ -3763,6 +4011,10 @@ function bindEvents() {
       return;
     }
     if (event.key === 'Escape' && dismissEmptyProjectQuickAdd()) return;
+    if (event.key === 'Escape' && !$('#projectMenu')?.classList.contains('hidden')) {
+      closeProjectMenu();
+      return;
+    }
     if (event.key === 'Escape' && !$('#taskMenu').classList.contains('hidden')) {
       closeTaskMenu();
       return;
@@ -3779,6 +4031,7 @@ function bindEvents() {
 async function init() {
   const saved = await window.luma?.load();
   state = normalizeState(saved);
+  widgetLayout = state.settings.widgetLayout || 'calendar';
   collapsedProjects = new Set(state.settings.collapsedProjectIds);
   applyColorMode(state.settings.lightMode);
   applyLifeLogEnabled(state.settings.lifeLogEnabled);
@@ -3791,7 +4044,7 @@ async function init() {
   renderColorChoices();
   render();
   if (state.settings.widgetMode) {
-    await setWidgetMode(true, { save: false, syncWindow: true });
+    await setWidgetMode(true, { layout: widgetLayout, save: false, syncWindow: true });
   }
   await Promise.all([refreshGoogleStatus(), refreshIcloudStatus(), refreshPrivateExtensionStatus(), refreshReminderSettings().catch(console.warn)]);
   scheduleReminderSync(0);

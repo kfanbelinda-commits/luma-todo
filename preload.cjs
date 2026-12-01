@@ -69,7 +69,12 @@ contextBridge.exposeInMainWorld('luma', {
   localChoose: chooseLocal,
   localScan: () => ipcRenderer.invoke('local:scan'),
   setExpanded: (expanded) => ipcRenderer.invoke('window:set-expanded', expanded),
-  setWidgetMode: (enabled) => ipcRenderer.invoke('window:set-widget-mode', Boolean(enabled)),
+  setWidgetMode: (payload) => ipcRenderer.invoke(
+    'window:set-widget-mode',
+    typeof payload === 'object' && payload !== null
+      ? { enabled: Boolean(payload.enabled), layout: payload.layout === 'editorial' ? 'editorial' : 'calendar' }
+      : Boolean(payload)
+  ),
   onToggleWidgetMode: (listener) => {
     ipcRenderer.on('window:toggle-widget-mode', () => listener());
   },
