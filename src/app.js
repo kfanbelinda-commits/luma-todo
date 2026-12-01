@@ -38,11 +38,11 @@ function dayOffset(offset) {
 }
 
 const FONT_SIZE_STEPS = [
-  { label: '极小', scale: 0.86 },
-  { label: '偏小', scale: 0.93 },
+  { label: '极小', scale: 0.84 },
+  { label: '偏小', scale: 0.92 },
   { label: '标准', scale: 1 },
-  { label: '偏大', scale: 1.1 },
-  { label: '特大', scale: 1.2 },
+  { label: '偏大', scale: 1.12 },
+  { label: '特大', scale: 1.24 },
 ];
 
 const seedState = {
@@ -150,7 +150,9 @@ function normalizeState(input) {
   delete input.settings.desktopPinned;
   input.settings.lightMode = Boolean(input.settings.lightMode);
   input.settings.widgetMode = Boolean(input.settings.widgetMode);
-  input.settings.widgetLayout = input.settings.widgetLayout === 'editorial' ? 'editorial' : 'calendar';
+  input.settings.widgetLayout = ['calendar', 'editorial', 'looseleaf'].includes(input.settings.widgetLayout)
+    ? input.settings.widgetLayout
+    : 'calendar';
   input.settings.lifeLogEnabled = input.settings.lifeLogEnabled !== false;
   if (typeof LumaAppearance !== 'undefined') Object.assign(input.settings, LumaAppearance.normalize(input.settings));
   else if (input.settings.palette != null) input.settings.palette = String(input.settings.palette);
@@ -2184,31 +2186,107 @@ function renderWidgetEditorial(todayKey, todayDate, lunar) {
   }
 }
 
+function isWarmPaletteActive() {
+  return document.documentElement.dataset.palette === 'warm' || state.settings?.palette === 'warm';
+}
+
+function resolveWidgetLayout(requestedLayout, { entering = false } = {}) {
+  const warm = isWarmPaletteActive();
+  if (warm) {
+    if (requestedLayout === 'calendar' && !entering) return 'calendar';
+    if (requestedLayout === 'looseleaf') return 'looseleaf';
+    return 'looseleaf';
+  }
+  return requestedLayout === 'editorial' ? 'editorial' : 'calendar';
+}
+
+function renderWidgetLooseleaf(todayKey, todayDate, lunar) {
+  const dayEl = $('#widgetLlDay');
+  const monthWeekEl = $('#widgetLlMonthWeek');
+  const lunarEl = $('#widgetLlLunar');
+  if (dayEl) dayEl.textContent = String(todayDate.getDate());
+  if (monthWeekEl) monthWeekEl.textContent = `${todayDate.getMonth() + 1}月 · 周${WEEKDAYS[todayDate.getDay()]}`;
+  if (lunarEl) lunarEl.textContent = lunar;
+
+  const scheduleWrap = $('#widgetLlScheduleWrap');
+  const scheduleHost = $('#widgetLlScheduleList');
+  if (scheduleHost) {
+    const tomorrowKey = dayOffset(1);
+    const schedules = widgetUpcomingSchedules(todayKey, 5);
+    scheduleHost.innerHTML = '';
+    if (scheduleWrap) scheduleWrap.hidden = !schedules.length;
+    schedules.forEach(({ task, coversToday, sortDate }) => {
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'widget-ll-schedule-row';
+      row.style.setProperty('--event-color', eventColorFor(task));
+      const timeLabel = coversToday
+        ? (task.time || '全天')
+        : `${sortDate === tomorrowKey ? '明天' : formatShortDate(sortDate)}${task.time ? ` ${task.time}` : ''}`;
+      row.innerHTML = `<span class="widget-ll-schedule-time">${escapeAttribute(timeLabel)}</span><span class="widget-ll-schedule-title">${escapeAttribute(task.title)}</span>`;
+      row.title = `${task.title} · ${eventRangeLabel(task)} · 点击在完整日历中查看`;
+      row.addEventListener('click', () => { void openFullCalendarAt(sortDate); });
+      scheduleHost.appendChild(row);
+    });
+  }
+
+  const todoHost = $('#widgetLlTodoList');
+  if (todoHost) {
+    const items = widgetTodayTodos(todayKey);
+    todoHost.innerHTML = '';
+    if (!items.length) {
+      todoHost.innerHTML = '<p class="widget-empty">今日待办已清空</p>';
+    } else {
+      items.forEach((task) => {
+        const pendingCompletion = isTaskPendingCompletion(task.id);
+        const visuallyDone = task.completed || pendingCompletion;
+        const row = document.createElement('div');
+        row.className = `widget-ll-todo-row${visuallyDone ? ' is-done' : ''}`;
+        const overdue = !visuallyDone && task.dueDate && task.dueDate < todayKey;
+        const metaText = overdue ? formatShortDate(task.dueDate) : (task.time || '');
+        row.innerHTML = `<button class="widget-ll-check" type="button" aria-label="${visuallyDone ? '恢复' : '完成'} ${escapeAttribute(task.title)}"></button><span class="widget-todo-title">${escapeAttribute(task.title)}</span>${metaText ? `<span class="widget-todo-meta${overdue ? ' is-overdue' : ''}">${escapeAttribute(metaText)}</span>` : '<span></span>'}`;
+        row.querySelector('.widget-ll-check').addEventListener('click', (event) => {
+          event.stopPropagation();
+          toggleTask(task.id);
+        });
+        todoHost.appendChild(row);
+      });
+    }
+  }
+}
+
 function renderWidget() {
   const panel = $('#widgetPanel');
   if (!panel) return;
-  const layout = widgetLayout === 'editorial' ? 'editorial' : 'calendar';
+  const layout = resolveWidgetLayout(widgetLayout);
+  widgetLayout = layout;
   panel.dataset.widgetLayout = layout;
   const calView = $('#widgetCalendarView');
   const edView = $('#widgetEditorialView');
+  const llView = $('#widgetLooseleafView');
   if (calView) calView.hidden = layout !== 'calendar';
   if (edView) edView.hidden = layout !== 'editorial';
+  if (llView) llView.hidden = layout !== 'looseleaf';
   const layoutBtn = $('#widgetLayoutToggle');
   if (layoutBtn) {
-    const nextLabel = layout === 'calendar' ? '切换为竖排印刷样式' : '切换为双栏月历样式';
+    const nextLabel = isWarmPaletteActive()
+      ? (layout === 'looseleaf' ? '切换为双栏月历样式' : '切换为 Looseleaf 手账便签')
+      : (layout === 'calendar' ? '切换为竖排印刷样式' : '切换为双栏月历样式');
     layoutBtn.title = nextLabel;
     layoutBtn.setAttribute('aria-label', nextLabel);
   }
   const todayKey = dayOffset(0);
   const todayDate = fromDateKey(todayKey);
   const lunar = formatLunarDate(todayDate);
-  if (layout === 'calendar') renderWidgetCalendar(todayKey, todayDate, lunar);
+  if (layout === 'looseleaf') renderWidgetLooseleaf(todayKey, todayDate, lunar);
+  else if (layout === 'calendar') renderWidgetCalendar(todayKey, todayDate, lunar);
   else renderWidgetEditorial(todayKey, todayDate, lunar);
 }
 
-async function setWidgetMode(enabled, { layout = widgetLayout, save = true, syncWindow = true } = {}) {
+async function setWidgetMode(enabled, { layout, save = true, syncWindow = true } = {}) {
   const next = Boolean(enabled);
-  const nextLayout = layout === 'editorial' ? 'editorial' : 'calendar';
+  const entering = next && !widgetMode && layout == null;
+  const nextLayout = resolveWidgetLayout(layout ?? widgetLayout, { entering });
   widgetMode = next;
   widgetLayout = nextLayout;
   state.settings.widgetMode = next;
@@ -2245,7 +2323,9 @@ async function setWidgetMode(enabled, { layout = widgetLayout, save = true, sync
 }
 
 async function toggleWidgetLayout() {
-  const nextLayout = widgetLayout === 'calendar' ? 'editorial' : 'calendar';
+  const nextLayout = isWarmPaletteActive()
+    ? (widgetLayout === 'looseleaf' ? 'calendar' : 'looseleaf')
+    : (widgetLayout === 'calendar' ? 'editorial' : 'calendar');
   await setWidgetMode(true, { layout: nextLayout, save: true, syncWindow: true });
 }
 
@@ -2698,10 +2778,6 @@ async function toggleExpanded(force) {
 
   calendarTransitioning = true;
   app.style.setProperty('--transition-todo-width', `${todoWidth}px`);
-  if (nextExpanded && todoWidth >= 280) {
-    app.style.setProperty('--todo-column-width', `${todoWidth}px`);
-    try { localStorage.setItem('luma.todoColumnWidthPx', String(todoWidth)); } catch {}
-  }
   app.classList.add('calendar-transition');
   calendarPanel.setAttribute('aria-hidden', 'true');
   toggleButton.disabled = true;
@@ -2710,7 +2786,13 @@ async function toggleExpanded(force) {
   try {
     // Paint the hidden transition state before resizing the transparent window.
     await new Promise((resolve) => requestAnimationFrame(resolve));
-    await window.luma?.setExpanded({ expanded: nextExpanded, todoWidth, todoOuterWidth });
+    const nextBounds = await window.luma?.setExpanded({ expanded: nextExpanded, todoWidth, todoOuterWidth });
+    if (nextExpanded && nextBounds?.width > 0 && todoWidth >= 280) {
+      const innerWidth = Math.max(1, nextBounds.width - shellPadX);
+      const ratio = Math.max(20, Math.min(60, (todoWidth / innerWidth) * 100));
+      app.style.setProperty('--todo-column-ratio', `${ratio.toFixed(3)}%`);
+      try { localStorage.setItem('luma.todoColumnRatio', ratio.toFixed(3)); } catch {}
+    }
     expanded = nextExpanded;
     if (!expanded) {
       calendarDetailDate = null;
@@ -2740,18 +2822,23 @@ function bindPanelSplitter() {
   const calendar = $('#calendarPanel');
   const todo = $('#todoPanel');
   const splitter = $('#panelSplitter');
-  const key = 'luma.todoColumnWidthPx';
-  const savedPx = Number(localStorage.getItem(key));
-  if (savedPx >= 320 && savedPx <= 900) app.style.setProperty('--todo-column-width', `${Math.round(savedPx)}px`);
+  const key = 'luma.todoColumnRatio';
+  const savedRatio = Number(localStorage.getItem(key));
+  if (savedRatio >= 20 && savedRatio <= 60) app.style.setProperty('--todo-column-ratio', `${savedRatio.toFixed(3)}%`);
 
   const totalWidth = () => calendar.offsetWidth + splitter.offsetWidth + todo.offsetWidth;
-  const todoPercent = () => 100 * todo.offsetWidth / totalWidth();
+  const todoPercent = () => 100 * todo.offsetWidth / Math.max(1, totalWidth());
   const setTodoWidth = (width) => {
-    const clamped = Math.max(320, Math.min(Math.round(width), Math.max(320, totalWidth() - 440 - splitter.offsetWidth)));
-    app.style.setProperty('--todo-column-width', `${clamped}px`);
+    const total = Math.max(1, totalWidth());
+    const clamped = Math.max(300, Math.min(Math.round(width), Math.max(300, total - 440 - splitter.offsetWidth)));
+    const ratio = (clamped / total) * 100;
+    app.style.setProperty('--todo-column-ratio', `${ratio.toFixed(3)}%`);
   };
   const save = () => {
-    try { localStorage.setItem(key, String(Math.round(todo.offsetWidth))); } catch {}
+    const ratio = todoPercent();
+    if (ratio >= 18 && ratio <= 65) {
+      try { localStorage.setItem(key, ratio.toFixed(3)); } catch {}
+    }
   };
 
   const observer = new ResizeObserver(() => {
@@ -3696,10 +3783,9 @@ function bindEvents() {
   }
   document.addEventListener('pointerdown', (event) => {
     if (!isTextEditor(event.target)) clearTextSelection();
-    // Pin owns its own WorkerW detach/topmost transition. Running the generic
-    // desktop activation first can reparent the native window during the same
-    // pointer gesture and race the Pin click.
-    if (event.target.closest('#pinWindowButton')) return;
+    // Pin owns its own WorkerW detach/topmost transition; resize handles own
+    // pointer capture. Running generic activation here can race either gesture.
+    if (event.target.closest('#pinWindowButton, .resize-handle')) return;
     window.luma?.activate();
   }, { capture: true });
   document.addEventListener('selectionchange', () => {
@@ -3714,29 +3800,46 @@ function bindEvents() {
     dismissEmptyProjectQuickAdd();
   });
   bindPanelSplitter();
+  let activeResize = null;
+  const endWindowResize = () => {
+    if (!activeResize) return;
+    const { handle, pointerId } = activeResize;
+    activeResize = null;
+    try {
+      if (handle.hasPointerCapture(pointerId)) handle.releasePointerCapture(pointerId);
+    } catch {}
+    window.luma?.resizeEnd();
+  };
   document.querySelectorAll('.resize-handle').forEach((handle) => {
     handle.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0) return;
       event.preventDefault();
-      handle.setPointerCapture(event.pointerId);
+      event.stopPropagation();
+      activeResize = { handle, pointerId: event.pointerId };
+      try { handle.setPointerCapture(event.pointerId); } catch {}
       window.luma?.resizeStart(handle.dataset.edge);
     });
-    handle.addEventListener('pointermove', (event) => {
-      if (!handle.hasPointerCapture(event.pointerId)) return;
-      window.luma?.resizeMove();
-    });
-    handle.addEventListener('pointerup', (event) => {
-      if (handle.hasPointerCapture(event.pointerId)) handle.releasePointerCapture(event.pointerId);
-      window.luma?.resizeEnd();
-    });
-    handle.addEventListener('pointercancel', () => window.luma?.resizeEnd());
   });
+  window.addEventListener('pointermove', (event) => {
+    if (!activeResize || event.pointerId !== activeResize.pointerId) return;
+    window.luma?.resizeMove();
+  });
+  window.addEventListener('pointerup', (event) => {
+    if (!activeResize || event.pointerId !== activeResize.pointerId) return;
+    endWindowResize();
+  });
+  window.addEventListener('pointercancel', (event) => {
+    if (!activeResize || event.pointerId !== activeResize.pointerId) return;
+    endWindowResize();
+  });
+  window.addEventListener('blur', endWindowResize);
   $('#addTask')?.addEventListener('click', addTask);
   $('#quickInput').addEventListener('keydown', (event) => { if (event.key === 'Enter') addTask(); });
   $('#dateSummary').addEventListener('click', () => toggleExpanded());
   $('#widgetModeButton')?.addEventListener('click', () => setWidgetMode(!widgetMode));
   $('#widgetLayoutToggle')?.addEventListener('click', () => { void toggleWidgetLayout(); });
   $('#widgetExitButton')?.addEventListener('click', () => setWidgetMode(false));
-  ['#widgetQuickInput', '#widgetCalQuickInput'].forEach((selector) => {
+  ['#widgetQuickInput', '#widgetCalQuickInput', '#widgetLlQuickInput'].forEach((selector) => {
     $(selector)?.addEventListener('keydown', (event) => {
       if (event.key === 'Enter') {
         event.preventDefault();

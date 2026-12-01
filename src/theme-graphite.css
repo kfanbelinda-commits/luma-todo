@@ -33,16 +33,17 @@ html, body { background: transparent; color: var(--ink); }
 .resize-handle {
   position: fixed;
   z-index: 1000;
+  background: rgba(0, 0, 0, 0.001);
   -webkit-app-region: no-drag;
   touch-action: none;
 }
-.resize-n, .resize-s { left: 16px; right: 16px; height: 8px; }
+.resize-n, .resize-s { left: 20px; right: 20px; height: 8px; }
 .resize-n { top: 0; cursor: ns-resize; }
 .resize-s { bottom: 0; cursor: ns-resize; }
-.resize-e, .resize-w { top: 16px; bottom: 16px; width: 8px; }
+.resize-e, .resize-w { top: 20px; bottom: 20px; width: 8px; }
 .resize-e { right: 0; cursor: ew-resize; }
 .resize-w { left: 0; cursor: ew-resize; }
-.resize-corner { width: 18px; height: 18px; }
+.resize-corner { width: 22px; height: 22px; }
 .resize-nw { top: 0; left: 0; cursor: nwse-resize; }
 .resize-ne { top: 0; right: 0; cursor: nesw-resize; }
 .resize-se { right: 0; bottom: 0; cursor: nwse-resize; }
@@ -60,7 +61,7 @@ html, body { background: transparent; color: var(--ink); }
 .app-shell.expanded:not(.calendar-transition) {
   column-gap: 0;
   grid-template-columns: minmax(0, 1fr) var(--panel-gap)
-    clamp(320px, var(--todo-column-width, 390px), calc(100% - 440px - var(--panel-gap)));
+    clamp(300px, var(--todo-column-ratio, 37.5%), calc(100% - 440px - var(--panel-gap)));
 }
 
 .panel-splitter { display: none; }

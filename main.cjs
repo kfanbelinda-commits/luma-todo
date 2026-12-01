@@ -58,6 +58,7 @@ const EXPANDED = { width: 1040, height: 660 };
 const WIDGET_LAYOUTS = {
   calendar: { width: 488, height: 328, minWidth: 400, minHeight: 260 },
   editorial: { width: 324, height: 468, minWidth: 272, minHeight: 320 },
+  looseleaf: { width: 320, height: 436, minWidth: 270, minHeight: 300 },
 };
 let mainWindow;
 let tray;
@@ -3023,7 +3024,8 @@ trustedHandle('window:set-expanded', (_event, payload) => {
 trustedHandle('window:set-widget-mode', (_event, payload) => {
   const isObj = typeof payload === 'object' && payload !== null;
   const nextWidget = isObj ? Boolean(payload.enabled) : Boolean(payload);
-  const nextLayout = isObj && payload.layout === 'editorial' ? 'editorial' : (isObj && payload.layout === 'calendar' ? 'calendar' : widgetLayout);
+  const validLayouts = new Set(['calendar', 'editorial', 'looseleaf']);
+  const nextLayout = isObj && validLayouts.has(payload.layout) ? payload.layout : widgetLayout;
   if (!mainWindow || mainWindow.isDestroyed()) return { enabled: false, layout: widgetLayout };
   const current = mainWindow.getBounds();
   const displayState = displayStateForBounds(current);
@@ -3089,8 +3091,8 @@ trustedOn('window:activate', () => {
 });
 
 function applyWindowResize({ edge, origin, bounds }, cursor) {
-  const dx = cursor.x - origin.x;
-  const dy = cursor.y - origin.y;
+  const dx = Math.round(cursor.x - origin.x);
+  const dy = Math.round(cursor.y - origin.y);
   const area = screen.getDisplayMatching(bounds).workArea;
   const widgetSpec = WIDGET_LAYOUTS[widgetLayout] || WIDGET_LAYOUTS.calendar;
   const minWidth = isWidgetMode ? widgetSpec.minWidth : (isExpanded ? 760 : 330);
@@ -3107,7 +3109,12 @@ function applyWindowResize({ edge, origin, bounds }, cursor) {
     next.height = Math.max(minHeight, Math.min(bounds.y + bounds.height - area.y, bounds.height - dy));
     next.y = bounds.y + bounds.height - next.height;
   }
-  mainWindow.setBounds(next);
+  mainWindow.setBounds({
+    x: Math.round(next.x),
+    y: Math.round(next.y),
+    width: Math.round(next.width),
+    height: Math.round(next.height),
+  }, false);
 }
 
 trustedOn('window:resize-start', (_event, edge) => {

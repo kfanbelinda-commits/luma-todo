@@ -103,18 +103,19 @@ html[data-theme="light"][data-palette="paper"] {
   --paper-frame-rgb: 241, 241, 239;
 }
 
-/* Paper and Warm share the same window and panel geometry. */
-html[data-theme="light"]:is([data-palette="paper"], [data-palette="warm"]) .app-shell {
+/* Warm keeps its linen cover margin; Paper sits as a single clean floating card with no outer bezel. */
+html[data-theme="light"][data-palette="warm"] .app-shell {
   padding: 6px;
 }
 
 html[data-theme="light"][data-palette="paper"] .app-shell {
-  border-radius: calc(var(--panel-radius) + 4px);
-  background: rgba(var(--paper-frame-rgb), var(--panel-opacity));
+  padding: 2px;
+  border-radius: 0;
+  background: transparent;
 }
 
 html[data-theme="light"][data-palette="paper"] :is(.calendar-header, .topbar) {
-  background: rgba(var(--paper-frame-rgb), calc(var(--panel-opacity) * .72));
+  background: transparent;
 }
 
 /* Warm stationery colors. Notebook materials are defined in warm-calibrated.css. */
@@ -786,11 +787,14 @@ html[data-theme="light"][data-palette="warm"] .project-group .project-name {
     padding-left: 12px;
     padding-right: 12px;
   }
+  .brand {
+    gap: 6px;
+  }
   .brand h1 {
-    font-size: 16.5px;
+    font-size: calc(16.5px * var(--luma-font-scale, 1));
   }
   .date-summary {
-    padding: 0 8px;
+    padding: 0 7px;
     gap: 4px;
   }
   .date-summary .date-summary-weekday {
@@ -798,8 +802,19 @@ html[data-theme="light"][data-palette="warm"] .project-group .project-name {
   }
 }
 @container todo-panel (max-width: 318px) {
+  .brand {
+    gap: 4px;
+  }
   .brand-mark {
-    display: none;
+    width: 22px;
+    height: 22px;
+  }
+  .luma-bulb {
+    width: 15px;
+    height: 15px;
+  }
+  .brand h1 {
+    font-size: calc(15.5px * var(--luma-font-scale, 1));
   }
 }
 
