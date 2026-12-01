@@ -37,9 +37,17 @@ function dayOffset(offset) {
   return toDateKey(date);
 }
 
+const FONT_SIZE_STEPS = [
+  { label: '极小', scale: 0.86 },
+  { label: '偏小', scale: 0.93 },
+  { label: '标准', scale: 1 },
+  { label: '偏大', scale: 1.1 },
+  { label: '特大', scale: 1.2 },
+];
+
 const seedState = {
   version: 1,
-  settings: { autoStart: false, googleConnected: false, panelOpacity: 88, alwaysOnTop: false, lightMode: false, collapsedProjectIds: [] },
+  settings: { autoStart: false, googleConnected: false, panelOpacity: 88, fontSize: 2, alwaysOnTop: false, lightMode: false, collapsedProjectIds: [] },
   projects: [
     { id: 'inbox', name: '未分类', color: '#9aa4b8', order: 0 },
     { id: 'client', name: '客户项目', color: '#7289f5', order: 1 },
@@ -152,6 +160,12 @@ function normalizeState(input) {
   {
     const savedOpacity = Number(input.settings.panelOpacity);
     input.settings.panelOpacity = Math.min(100, Math.max(0, Number.isFinite(savedOpacity) ? savedOpacity : 88));
+  }
+  {
+    const savedFontSize = Number(input.settings.fontSize);
+    input.settings.fontSize = Number.isFinite(savedFontSize)
+      ? Math.min(FONT_SIZE_STEPS.length - 1, Math.max(0, Math.round(savedFontSize)))
+      : 2;
   }
   input.projects.forEach((project, index) => {
     project.order ??= index;
@@ -568,11 +582,33 @@ function applyPanelOpacity(value) {
   return opacity;
 }
 
+function applyFontSize(value) {
+  const numericValue = Number(value);
+  const index = Number.isFinite(numericValue)
+    ? Math.min(FONT_SIZE_STEPS.length - 1, Math.max(0, Math.round(numericValue)))
+    : 2;
+  const step = FONT_SIZE_STEPS[index] || FONT_SIZE_STEPS[2];
+  document.documentElement.style.setProperty('--luma-font-scale', String(step.scale));
+  const label = $('#fontSizeValue');
+  if (label) label.textContent = step.label;
+  const slider = $('#fontSizeSlider');
+  if (slider) {
+    slider.value = String(index);
+    slider.style.setProperty('--ll-opacity-progress', String(index / (FONT_SIZE_STEPS.length - 1)));
+  }
+  const down = $('#fontSizeDown');
+  const up = $('#fontSizeUp');
+  if (down) down.disabled = index <= 0;
+  if (up) up.disabled = index >= FONT_SIZE_STEPS.length - 1;
+  if (expanded) requestAnimationFrame(fitAllCalendarCells);
+  return index;
+}
+
 function schedulePanelOpacitySave() {
   clearTimeout(opacitySaveTimer);
   opacitySaveTimer = setTimeout(() => {
     opacitySaveTimer = null;
-    persist().catch((error) => console.error('无法保存窗口透明度', error));
+    persist().catch((error) => console.error('无法保存窗口外观设置', error));
   }, 120);
 }
 
@@ -3901,6 +3937,7 @@ function bindEvents() {
     if (widgetToggle) widgetToggle.checked = Boolean(widgetMode);
     applyLifeLogEnabled(state.settings.lifeLogEnabled);
     applyPanelOpacity(state.settings.panelOpacity);
+    applyFontSize(state.settings.fontSize);
     openSettingsDialog();
     await Promise.all([refreshGoogleStatus(), refreshIcloudStatus(), refreshUpdateStatus(), refreshPrivateExtensionStatus(), refreshReminderSettings().catch(console.warn)]);
   });
@@ -3945,6 +3982,19 @@ function bindEvents() {
     schedulePanelOpacitySave();
   });
   $('#opacitySlider').addEventListener('change', flushPanelOpacitySave);
+  const stepFontSize = async (delta) => {
+    const next = applyFontSize((state.settings.fontSize ?? 2) + delta);
+    if (next === state.settings.fontSize) return;
+    state.settings.fontSize = next;
+    await persist({ scheduleReminders: false, scheduleIcloud: false });
+  };
+  $('#fontSizeSlider')?.addEventListener('input', (event) => {
+    state.settings.fontSize = applyFontSize(event.target.value);
+    schedulePanelOpacitySave();
+  });
+  $('#fontSizeSlider')?.addEventListener('change', flushPanelOpacitySave);
+  $('#fontSizeDown')?.addEventListener('click', () => { void stepFontSize(-1); });
+  $('#fontSizeUp')?.addEventListener('click', () => { void stepFontSize(1); });
   $('#lightModeToggle').addEventListener('change', async (event) => {
     state.settings.lightMode = applyColorMode(event.target.checked);
     await persist();
@@ -4010,6 +4060,27 @@ function bindEvents() {
     refreshIcloudConflictButton();
   });
   window.addEventListener('keydown', (event) => {
+    if ((event.metaKey || event.ctrlKey) && !event.altKey) {
+      if (event.key === '=' || event.key === '+') {
+        event.preventDefault();
+        void stepFontSize(1);
+        return;
+      }
+      if (event.key === '-') {
+        event.preventDefault();
+        void stepFontSize(-1);
+        return;
+      }
+      if (event.key === '0') {
+        event.preventDefault();
+        const next = applyFontSize(2);
+        if (next !== state.settings.fontSize) {
+          state.settings.fontSize = next;
+          void persist({ scheduleReminders: false, scheduleIcloud: false });
+        }
+        return;
+      }
+    }
     if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === 'a'
         && !isTextEditor(document.activeElement)) {
       event.preventDefault();
@@ -4060,6 +4131,7 @@ async function init() {
   applyColorMode(state.settings.lightMode);
   applyLifeLogEnabled(state.settings.lifeLogEnabled);
   applyPanelOpacity(state.settings.panelOpacity);
+  applyFontSize(state.settings.fontSize);
   bindEvents();
   $('#googleSyncSettings').hidden = !googleSyncAvailable;
   $('#syncProviders').textContent = googleSyncAvailable ? 'Google · Apple' : 'Apple';

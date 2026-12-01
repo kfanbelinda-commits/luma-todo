@@ -722,3 +722,25 @@ html[data-theme="light"][data-palette="warm"] .widget-todo-row.is-done .widget-t
 .widget-todo-meta.is-overdue {
   color: var(--w-accent-red);
 }
+
+/* Respect user font-size scale in desktop widget layouts */
+.widget-agenda-date,
+.widget-section-label {
+  font-size: calc(11px * var(--luma-font-scale, 1));
+}
+.widget-agenda-event,
+.widget-schedule-title,
+.widget-todo-title {
+  font-size: calc(12.5px * var(--luma-font-scale, 1));
+}
+.widget-agenda-time,
+.widget-schedule-time {
+  font-size: calc(11.5px * var(--luma-font-scale, 1));
+}
+.widget-todo-meta {
+  font-size: calc(10.5px * var(--luma-font-scale, 1));
+}
+.widget-quick-input,
+.widget-empty {
+  font-size: calc(12px * var(--luma-font-scale, 1));
+}

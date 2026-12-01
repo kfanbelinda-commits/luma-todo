@@ -427,7 +427,7 @@ html[data-theme="light"][data-palette="warm"] .task-item .task-copy::after {
   background-repeat: no-repeat;
 }
 html[data-theme="light"][data-palette="warm"] .task-item .task-title {
-  font-size: 13.5px !important;
+  font-size: calc(13.5px * var(--luma-font-scale, 1)) !important;
   color: #28221c !important;
 }
 html[data-theme="light"][data-palette="warm"] :is(.task-item.completed, .task-item.pending-completion) .task-title {

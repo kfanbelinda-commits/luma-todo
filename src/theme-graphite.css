@@ -4674,8 +4674,8 @@ html[data-theme="light"] .task-item {
   border-bottom: 0;
 }
 .project-group:not(.collapsed):not(:last-child) {
-  padding-bottom: 10px;
-  margin-bottom: 4px;
+  padding-bottom: 6px;
+  margin-bottom: 2px;
   border-bottom: 1px solid rgba(255, 255, 255, calc(0.05 + 0.05 * var(--panel-opacity, 0.88)));
 }
 html[data-theme="light"] .project-group:not(.collapsed):not(:last-child) {
@@ -4703,6 +4703,150 @@ html[data-theme="light"] .icon-button {
 html[data-theme="light"] .quick-input-wrap:hover,
 html[data-theme="light"] .icon-button:hover {
   background: rgba(255, 255, 255, calc(0.32 + 0.64 * var(--panel-opacity, 0.88)));
+}
+
+/* Compact vertical rhythm for Todo list */
+.todo-panel .topbar {
+  padding: 12px 14px 8px;
+}
+.todo-panel .quick-entry {
+  padding: 2px 12px 4px;
+}
+.todo-panel .quick-input-wrap {
+  min-height: 36px;
+}
+.todo-panel .task-scroll {
+  padding: 2px 12px 10px;
+}
+.todo-panel .project-group {
+  padding: 4px 4px 2px;
+}
+.todo-panel .project-group.collapsed {
+  padding: 2px 4px;
+}
+.todo-panel .project-group + .project-group {
+  margin-top: 2px;
+}
+.todo-panel .new-project-button {
+  margin: 4px 0 0 4px;
+  padding: 4px 8px;
+}
+
+/* macOS-style text size control & scaled typography */
+.font-size-setting {
+  gap: 14px;
+}
+.font-size-control {
+  min-width: 136px;
+  display: grid;
+  grid-template-columns: 20px 1fr 22px;
+  align-items: center;
+  gap: 6px;
+}
+.font-size-step {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--ui-font);
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+}
+.font-size-step-sm {
+  font-size: 11px;
+}
+.font-size-step-lg {
+  width: 22px;
+  font-size: 16px;
+}
+.font-size-step:hover,
+.font-size-step:focus-visible {
+  color: var(--ink);
+  background: var(--action-soft);
+}
+.font-size-step:disabled {
+  opacity: 0.35;
+}
+.todo-panel .brand h1 {
+  font-size: calc(21px * var(--luma-font-scale, 1));
+}
+.todo-panel .quick-input-wrap input {
+  font-size: calc(14.5px * var(--luma-font-scale, 1));
+}
+.todo-panel .project-title {
+  font-size: calc(15.5px * var(--luma-font-scale, 1));
+}
+.todo-panel .task-item,
+.todo-panel .completed-list .task-item {
+  min-height: calc(30px * var(--luma-font-scale, 1));
+  padding: 2px 6px;
+}
+.todo-panel .task-drag-handle {
+  line-height: 20px;
+}
+.todo-panel .task-time.task-more {
+  width: 22px;
+  min-width: 22px;
+  height: 22px;
+}
+.todo-panel .task-title {
+  font-size: calc(14px * var(--luma-font-scale, 1));
+  height: calc(20px * var(--luma-font-scale, 1));
+  line-height: calc(20px * var(--luma-font-scale, 1));
+}
+.todo-panel .task-date-label {
+  font-size: calc(11.5px * var(--luma-font-scale, 1));
+}
+.todo-panel .task-meta {
+  font-size: calc(10px * var(--luma-font-scale, 1));
+}
+.todo-panel .new-project-button {
+  font-size: calc(12.5px * var(--luma-font-scale, 1));
+}
+.todo-panel .project-quick-input {
+  font-size: calc(13px * var(--luma-font-scale, 1));
+}
+.calendar-panel .calendar-header h2 {
+  font-size: calc(22px * var(--luma-font-scale, 1));
+}
+.calendar-panel .day-number {
+  font-size: calc(13px * var(--luma-font-scale, 1));
+}
+.calendar-panel .day-event {
+  font-size: calc(11px * var(--luma-font-scale, 1));
+  line-height: calc(16px * var(--luma-font-scale, 1));
+  min-height: calc(21px * var(--luma-font-scale, 1));
+}
+.calendar-panel .calendar-day :is(.day-event.calendar-event-item, .calendar-span-event) {
+  font-size: calc(11px * var(--luma-font-scale, 1));
+  height: calc(20px * var(--luma-font-scale, 1));
+  min-height: calc(20px * var(--luma-font-scale, 1));
+  line-height: calc(18px * var(--luma-font-scale, 1));
+}
+.calendar-panel .day-overflow {
+  font-size: calc(11px * var(--luma-font-scale, 1));
+}
+.calendar-detail-header h3 {
+  font-size: calc(17px * var(--luma-font-scale, 1));
+}
+.calendar-detail-section-title {
+  font-size: calc(13px * var(--luma-font-scale, 1));
+}
+.calendar-detail-task-title {
+  font-size: calc(11.5px * var(--luma-font-scale, 1));
+}
+.calendar-detail-time {
+  font-size: calc(10px * var(--luma-font-scale, 1));
+}
+.calendar-detail-empty,
+.calendar-detail-add {
+  font-size: calc(10.5px * var(--luma-font-scale, 1));
 }
 
 

@@ -382,6 +382,21 @@
               <input id="opacitySlider" class="opacity-slider" type="range" min="0" max="100" step="5" value="88" aria-label="窗口透明度" />
             </div>
           </section>
+          <section class="settings-section font-size-setting">
+            <div><strong>字体大小</strong><small id="fontSizeValue">标准</small></div>
+            <div class="font-size-control">
+              <button id="fontSizeDown" class="font-size-step font-size-step-sm" type="button" aria-label="减小字体" title="减小字体">A</button>
+              <input id="fontSizeSlider" class="opacity-slider font-size-slider" type="range" min="0" max="4" step="1" value="2" list="fontSizeTicks" aria-label="字体大小" />
+              <button id="fontSizeUp" class="font-size-step font-size-step-lg" type="button" aria-label="增大字体" title="增大字体">A</button>
+              <datalist id="fontSizeTicks">
+                <option value="0" label="极小"></option>
+                <option value="1" label="偏小"></option>
+                <option value="2" label="标准"></option>
+                <option value="3" label="偏大"></option>
+                <option value="4" label="特大"></option>
+              </datalist>
+            </div>
+          </section>
           <input id="lightModeToggle" type="checkbox" hidden />
           <section class="settings-section">
             <div><strong>桌面便签模式</strong><small>精简为今日便签贴片，可一键切回完整窗口</small></div>
