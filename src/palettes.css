@@ -844,11 +844,11 @@ html[data-theme="light"][data-palette="warm"] .project-group .project-name {
   pointer-events: none;
 }
 html[data-theme="light"][data-palette="warm"] .new-project-button {
-  border: 1px solid #5c5347;
+  border: 1px solid rgba(92, 83, 71, calc(0.22 + 0.78 * var(--panel-opacity, 0.88)));
   border-radius: 5px;
   color: #26221d;
-  background: #fdfbf5;
-  box-shadow: 1.5px 1.5px 0 rgba(38, 34, 29, 0.14);
+  background: rgba(253, 251, 245, var(--panel-opacity, 0.88));
+  box-shadow: 1.5px 1.5px 0 rgba(38, 34, 29, calc(0.14 * var(--panel-opacity, 0.88)));
 }
 html[data-theme="light"][data-palette="warm"] .new-project-button:hover,
 html[data-theme="light"][data-palette="warm"] .new-project-button:focus-visible {
@@ -857,13 +857,13 @@ html[data-theme="light"][data-palette="warm"] .new-project-button:focus-visible 
   background: #f3df7d;
 }
 html[data-palette="dusk"] .new-project-button {
-  border-color: rgba(176, 137, 72, 0.24);
+  border-color: transparent;
   color: #c6b49a;
   background: transparent;
 }
 html[data-palette="dusk"] .new-project-button:hover,
 html[data-palette="dusk"] .new-project-button:focus-visible {
-  border-color: rgba(228, 194, 122, 0.36);
+  border-color: rgba(228, 194, 122, calc(0.14 + 0.22 * var(--panel-opacity, 0.88)));
   color: #f4ead8;
   background: rgba(228, 194, 122, 0.12);
 }

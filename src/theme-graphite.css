@@ -4593,8 +4593,8 @@ html[data-theme="light"] .month-controls .soft-button {
   gap: 4px;
   width: auto;
   margin: 8px 0 0 4px;
-  padding: 6px 12px;
-  border: 1px solid rgba(255, 255, 255, 0.10);
+  padding: 6px 10px;
+  border: 1px solid transparent;
   border-radius: 8px;
   color: var(--muted);
   background: transparent;
@@ -4605,19 +4605,19 @@ html[data-theme="light"] .month-controls .soft-button {
 .new-project-button:hover,
 .new-project-button:focus-visible {
   color: var(--ink);
-  border-color: var(--action-border);
-  background: var(--action-soft);
+  border-color: rgba(255, 255, 255, calc(0.08 + 0.10 * var(--panel-opacity, 0.88)));
+  background: rgba(255, 255, 255, calc(0.05 + 0.05 * var(--panel-opacity, 0.88)));
 }
 html[data-theme="light"] .new-project-button {
-  border-color: var(--luma-stroke-2);
+  border-color: transparent;
   color: var(--luma-fg-3);
   background: transparent;
 }
 html[data-theme="light"] .new-project-button:hover,
 html[data-theme="light"] .new-project-button:focus-visible {
-  border-color: var(--luma-stroke-1);
+  border-color: rgba(36, 42, 52, calc(0.08 + 0.10 * var(--panel-opacity, 0.88)));
   color: var(--luma-fg-1);
-  background: var(--luma-bg-subtle);
+  background: rgba(36, 42, 52, calc(0.04 + 0.04 * var(--panel-opacity, 0.88)));
 }
 .popover,
 .modal,
@@ -4687,6 +4687,22 @@ html[data-theme="light"][data-palette="warm"] .project-group:not(.collapsed):not
 .project-menu {
   width: 196px;
   padding: 6px;
+}
+
+/* Opacity-aware control borders so transparent Paper/Graphite windows never show stark white wireframes. */
+.quick-input-wrap,
+.date-summary,
+.icon-button {
+  border-color: rgba(255, 255, 255, calc(0.04 + 0.06 * var(--panel-opacity, 0.88)));
+}
+html[data-theme="light"] .quick-input-wrap,
+html[data-theme="light"] .date-summary,
+html[data-theme="light"] .icon-button {
+  border-color: rgba(36, 42, 52, calc(0.045 + 0.085 * var(--panel-opacity, 0.88)));
+}
+html[data-theme="light"] .quick-input-wrap:hover,
+html[data-theme="light"] .icon-button:hover {
+  background: rgba(255, 255, 255, calc(0.32 + 0.64 * var(--panel-opacity, 0.88)));
 }
 
 
