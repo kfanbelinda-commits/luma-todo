@@ -45,8 +45,34 @@
     return box;
   }
 
+  function compactSpacing(host) {
+    const meaningful = node => Boolean(node.textContent.replace(/[\u200b\u200c\u200d\ufeff]/g, '').trim());
+    const structural = 'h1,h2,h3,h4,ul,ol';
+    for (const node of host.querySelectorAll('h1,h2,h3,h4,li')) {
+      if (!meaningful(node)) node.remove();
+      else while (node.lastChild?.nodeName === 'BR') node.lastChild.remove();
+    }
+    for (const node of [...host.querySelectorAll('ul,ol')].reverse()) {
+      if (!meaningful(node)) node.remove();
+    }
+    const isBlankLine = node => node.nodeName === 'BR' || (['P', 'DIV'].includes(node.nodeName) && !meaningful(node));
+    for (const block of [host, ...host.querySelectorAll('div,p,blockquote')].reverse()) {
+      const children = [...block.childNodes].filter(node => node.nodeType !== Node.TEXT_NODE || meaningful(node));
+      for (let index = 0; index < children.length; index++) {
+        if (!isBlankLine(children[index])) continue;
+        const first = index;
+        while (isBlankLine(children[index + 1] || {})) index++;
+        const before = children[first - 1];
+        const after = children[index + 1];
+        const insideParagraph = before && after && !before.matches?.(structural) && !after.matches?.(structural);
+        for (let offset = first + (insideParagraph ? 1 : 0); offset <= index; offset++) children[offset].remove();
+      }
+    }
+  }
+
   function showHtml(host, html, editable) {
     host.innerHTML = cleanHtml(html);
+    compactSpacing(host);
     if (!editable) return;
     const walker = document.createTreeWalker(host, NodeFilter.SHOW_TEXT);
     const candidates = [];
@@ -70,7 +96,8 @@
       if (!session) return;
       session.doc = doc;
       byId('projectNoteSync').hidden = !doc.linked;
-      byId('projectNoteSync').textContent = doc.enabled ? '立即同步' : '启用双向同步';
+      byId('projectNoteSync').textContent = doc.enabled ? '同步' : '启用同步';
+      byId('projectNotePairInitial').hidden = doc.linked;
       byId('projectNotePause').hidden = !doc.enabled;
       byId('projectNoteApple').hidden = !doc.linked;
       byId('projectNotePair').textContent = doc.linked ? '更换关联' : '关联 Apple 备忘录';
@@ -154,9 +181,12 @@
       }
     }
 
-    async function close() {
+    async function close(closeWindow = true) {
       const current = session;
-      if (!current) return;
+      if (!current) {
+        if (closeWindow) await window.luma.closeProjectNotePanel();
+        return true;
+      }
       if (current.closing) return;
       current.closing = true;
       try {
@@ -167,12 +197,15 @@
           void window.luma.projectNoteDocument(current.id, 'sync').catch(() => {});
         }
         session = null;
-        dialog.close();
+        dialog.hidden = true;
         content.replaceChildren();
         byId('projectNoteAppleVersion').replaceChildren();
+        if (closeWindow) await window.luma.closeProjectNotePanel();
+        return true;
       } catch (error) {
         content.contentEditable = 'true';
         handleError(error);
+        return false;
       } finally { current.closing = false; }
     }
 
@@ -239,15 +272,17 @@
         changed();
       });
     }
-    byId('closeProjectNoteEditor').addEventListener('click', close);
-    dialog.addEventListener('cancel', event => { event.preventDefault(); void close(); });
+    byId('closeProjectNoteEditor').addEventListener('click', () => { void close(); });
     byId('projectNoteSync').addEventListener('click', () => { void run(session?.doc.enabled ? 'sync' : 'enable'); });
     byId('projectNotePause').addEventListener('click', () => { void run('pause'); });
     byId('projectNoteKeepLocal').addEventListener('click', () => { void run('keep-local'); });
     byId('projectNoteKeepApple').addEventListener('click', () => { void run('keep-apple'); });
-    byId('projectNotePair').addEventListener('click', () => {
-      if (session && !session.busy) void pair(session.id);
-    });
+    for (const id of ['projectNotePair', 'projectNotePairInitial']) {
+      byId(id).addEventListener('click', () => {
+        dialog.querySelector('.note-more').open = false;
+        if (session?.doc && !session.busy) void pair(session.id);
+      });
+    }
     byId('projectNoteApple').addEventListener('click', () => {
       if (session) void window.luma.projectNotesPerform(session.id, 'open').catch(handleError);
     });
@@ -263,18 +298,25 @@
     setInterval(syncWhenIdle, 45_000);
 
     return {
-      open(project) {
-        if (dialog.open) return;
+      async open(project) {
+        if (session?.id === project.id) return true;
+        if (session && !await close(false)) return false;
         session = { id: project.id, editVersion: 0, dirty: false };
-        byId('projectNoteTitle').textContent = project.name + ' · 项目笔记';
+        byId('projectNoteTitle').textContent = project.name;
+        document.title = project.name + ' · 项目笔记';
+        const color = /^#[0-9a-f]{6}$/i.test(project.color || '') ? project.color : '#688476';
+        dialog.style.setProperty('--project-color', color);
+        dialog.querySelector('.note-more').open = false;
         content.contentEditable = 'false';
         caret = null;
         content.replaceChildren();
         paint({ html: '', linked: false, enabled: false, status: '正在读取项目笔记…' });
         session.doc = null;
-        dialog.showModal();
-        void refresh();
+        dialog.hidden = false;
+        await refresh();
+        return true;
       },
+      close,
       refreshLink() { if (session) void refresh(true); },
     };
   }

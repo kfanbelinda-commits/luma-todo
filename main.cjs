@@ -29,6 +29,7 @@ const { execFile } = require('child_process');
 const { createProjectNotes, validNoteId } = require('./main/project-notes.cjs');
 const { createNoteDocuments } = require('./main/project-note-documents.cjs');
 const { appleNoteContent } = require('./main/apple-note-content.cjs');
+const { createProjectNoteWindow } = require('./main/project-note-window.cjs');
 const { createLocalData, atomicJson } = require('./main/local-data.cjs');
 
 const DEMO_MODE = !app.isPackaged && process.argv.includes('--demo');
@@ -2851,10 +2852,10 @@ function isTrustedIpcSender(event) {
   return Boolean(frameUrl && pageUrl && frameUrl === pageUrl && frameUrl.startsWith('file:'));
 }
 
-function trustedHandle(channel, handler) {
+function trustedHandle(channel, handler, acceptsSender = isTrustedIpcSender) {
   if (IS_MAC && channel.startsWith('google:')) return;
   ipcMain.handle(channel, (event, ...args) => {
-    if (!isTrustedIpcSender(event)) throw new Error('Blocked untrusted IPC sender');
+    if (!acceptsSender(event)) throw new Error('Blocked untrusted IPC sender');
     return handler(event, ...args);
   });
 }
@@ -3140,13 +3141,16 @@ trustedOn('window:hide', () => {
 });
 
 if (IS_MAC) {
-  const lookupProject = id => {
-    if (typeof id !== 'string' || id.length > 200 || id === 'apple-calendar' || id === 'google-calendar') return null;
+  const listProjects = () => {
     try {
       const saved = JSON.parse(fs.readFileSync(dataPath(), 'utf8'));
-      return saved.projects.find(project => project?.id === id && typeof project.name === 'string');
-    } catch { return null; }
+      return saved.projects.filter(project => typeof project?.id === 'string' && project.id.length <= 200
+        && typeof project.name === 'string' && !['apple-calendar', 'google-calendar'].includes(project.id))
+        .sort((a, b) => a.order - b.order)
+        .map(({ id, name, color }) => ({ id, name, color }));
+    } catch { return []; }
   };
+  const lookupProject = id => listProjects().find(project => project.id === id);
   const projectNotes = createProjectNotes({
     getLinks: () => localData.projectNotes(),
     saveLinks: links => localData.configure({ projectNotes: links }),
@@ -3161,26 +3165,37 @@ if (IS_MAC) {
     },
     apple: appleNoteContent,
   });
-  trustedHandle('project-note:document', async (_event, id, action, html) => {
+  const noteWindow = createProjectNoteWindow({ BrowserWindow, screen, canClose: () => app.isQuitting });
+  const noteHandle = (channel, handler) => trustedHandle(channel, (_event, ...args) => handler(...args), noteWindow.accepts);
+  trustedHandle('project-note:show', (_event, id, rect, appearance, manage) => {
+    const project = lookupProject(id);
+    if (!project) throw new Error('找不到这个分类。');
+    return noteWindow.open(mainWindow, { id: project.id, name: project.name, color: project.color },
+      rect, { light: appearance?.light === true, palette: String(appearance?.palette || '') }, manage === true, listProjects());
+  });
+  trustedHandle('project-note:track', (_event, rect) => noteWindow.track(mainWindow, rect));
+  noteHandle('project-note:selection', () => noteWindow.current());
+  noteHandle('project-note:select', id => {
+    const projects = listProjects();
+    const project = projects.find(item => item.id === id);
+    if (project) noteWindow.select(project, projects);
+  });
+  noteHandle('project-note:close', () => { setImmediate(noteWindow.close); });
+  noteHandle('project-note:document', async (id, action, html) => {
     if (!lookupProject(id)) throw new Error('找不到这个分类。');
     if (action === 'load') return noteDocuments.view(id);
     if (action === 'save') return noteDocuments.save(id, html);
     if (!['enable', 'pause', 'sync', 'keep-local', 'keep-apple'].includes(action)) throw new Error('无效的同步操作。');
     return noteDocuments.sync(id, action);
   });
-  trustedHandle('project-notes:linked', () => DEMO_MODE ? null : projectNotes.linked());
-  trustedHandle('project-notes:perform', async (_event, id, action, noteId) => {
+  trustedHandle('project-notes:linked', () => DEMO_MODE ? [] : projectNotes.linked());
+  noteHandle('project-notes:perform', async (id, action, noteId) => {
     if (DEMO_MODE) throw new Error('演示模式无法访问 Apple 备忘录。');
-    nativeModalDepth += 1;
-    cancelDesktopAttach();
-    try {
-      return await projectNotes.perform(id, action, noteId);
-    } catch (error) {
-      if (action !== 'open') throw error;
-      await dialog.showMessageBox(mainWindow, {
-        type: 'warning', message: '无法打开项目备忘录', detail: error.message, buttons: ['好'],
-      });
-    } finally { nativeModalDepth -= 1; }
+    const result = await projectNotes.perform(id, action, noteId);
+    if (Array.isArray(result) && mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('project-note:links', result);
+    }
+    return result;
   });
 }
 

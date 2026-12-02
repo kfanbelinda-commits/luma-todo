@@ -720,129 +720,19 @@ function escapeAttribute(value) {
   return String(value).replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 }
 
-let projectNotesAvailable = isMac && typeof window.luma?.projectNotesPerform === 'function';
+let projectNotesAvailable = isMac && typeof window.luma?.showProjectNote === 'function';
 let linkedProjectNotes = new Set();
-let projectNotesPicker = null;
-let projectNoteEditor;
 
-function renderProjectNoteChoices(picker, preferredId) {
-  const choices = $('#projectNotesChoices');
-  const searchText = value => value.normalize('NFKC').toLocaleLowerCase();
-  const query = searchText($('#projectNotesSearch').value.trim());
-  const selected = preferredId || choices.value;
-  const visible = picker.items.filter(note => searchText(note.title + ' ' + note.folder).includes(query));
-  const options = visible.map(note => new Option(
-    [note.title, note.folder, note.id === picker.currentId ? '当前关联' : ''].filter(Boolean).join(' · '),
-    note.id,
-  ));
-  choices.replaceChildren(...options);
-  choices.value = selected;
-  $('#projectNotesSubmit').disabled = picker.busy || !choices.value;
-  if (picker.loaded) {
-    $('#projectNotesStatus').textContent = visible.length ? '' : query ? '没有符合搜索条件的备忘录。' : '没有可关联的备忘录。';
-  }
-}
-
-function setProjectNotesBusy(picker, busy) {
-  picker.busy = busy;
-  for (const id of ['projectNotesSearch', 'projectNotesChoices', 'projectNotesRefresh', 'projectNotesCreate', 'projectNotesUnlink']) {
-    $('#' + id).disabled = busy;
-  }
-  $('#projectNotesSubmit').disabled = busy || !$('#projectNotesChoices').value;
-  $('#closeProjectNotes').disabled = picker.saving;
-}
-
-async function loadProjectNoteChoices(picker) {
-  if (picker.busy) return;
-  setProjectNotesBusy(picker, true);
-  $('#projectNotesStatus').textContent = '正在读取备忘录标题…';
-  $('#projectNotesRefresh').hidden = true;
-  try {
-    const result = await window.luma.projectNotesPerform(picker.projectId, 'list');
-    if (projectNotesPicker !== picker) return;
-    Object.assign(picker, result, { loaded: true });
-    renderProjectNoteChoices(picker, picker.currentId);
-  } catch (error) {
-    if (projectNotesPicker !== picker) return;
-    $('#projectNotesStatus').textContent = error.message.replace(/^.*?Error: /, '');
-    $('#projectNotesRefresh').hidden = false;
-  } finally {
-    if (projectNotesPicker === picker) setProjectNotesBusy(picker, false);
-  }
-}
-
-async function changeProjectNote(action) {
-  const picker = projectNotesPicker;
-  if (!picker || picker.busy) return;
-  const noteId = $('#projectNotesChoices').value;
-  if (action === 'link' && !noteId) return;
-  picker.saving = true;
-  setProjectNotesBusy(picker, true);
-  try {
-    linkedProjectNotes = new Set(await window.luma.projectNotesPerform(picker.projectId, action, noteId));
-    $('#projectNotesDialog').close();
-    renderProjects();
-    projectNoteEditor?.refreshLink();
-  } catch (error) {
-    if (projectNotesPicker === picker) {
-      $('#projectNotesStatus').textContent = error.message.replace(/^.*?Error: /, '');
-      $('#projectNotesRefresh').hidden = false;
-    }
-  } finally {
-    picker.saving = false;
-    if (projectNotesPicker === picker) setProjectNotesBusy(picker, false);
-  }
+function projectNoteAnchor() {
+  const { x, y, width, height } = $('.todo-panel').getBoundingClientRect();
+  return { x, y, width, height };
 }
 
 async function openProjectNote(projectId, manage = false) {
-  const project = state.projects.find(item => item.id === projectId);
-  if (!project) return;
-  if (!manage) {
-    projectNoteEditor?.open(project);
-    return;
-  }
-  const isLinked = linkedProjectNotes.has(projectId);
-  const dialog = $('#projectNotesDialog');
-  if (dialog.open) return;
-  const picker = { projectId, items: [], currentId: '', loaded: false, busy: false, saving: false };
-  projectNotesPicker = picker;
-  $('#projectNotesTitle').textContent = project.name + '的备忘录';
-  $('#projectNotesUnlink').hidden = !isLinked;
-  $('#projectNotesSearch').value = '';
-  $('#projectNotesChoices').replaceChildren();
-  dialog.showModal();
-  await loadProjectNoteChoices(picker);
-  if (projectNotesPicker === picker) $('#projectNotesSearch').focus();
-}
-
-function bindProjectNotesPicker() {
-  const dialog = $('#projectNotesDialog');
-  $('#projectNotesSearch').addEventListener('input', () => {
-    if (projectNotesPicker) renderProjectNoteChoices(projectNotesPicker);
-  });
-  $('#projectNotesChoices').addEventListener('change', event => {
-    $('#projectNotesSubmit').disabled = projectNotesPicker?.busy || !event.target.value;
-  });
-  $('#projectNotesForm').addEventListener('submit', event => {
-    event.preventDefault();
-    void changeProjectNote('link');
-  });
-  for (const [id, action] of [['projectNotesCreate', 'create'], ['projectNotesUnlink', 'unlink']]) {
-    $('#' + id).addEventListener('click', () => { void changeProjectNote(action); });
-  }
-  $('#projectNotesRefresh').addEventListener('click', () => {
-    if (projectNotesPicker) void loadProjectNoteChoices(projectNotesPicker);
-  });
-  $('#closeProjectNotes').addEventListener('click', () => dialog.close());
-  dialog.addEventListener('cancel', event => {
-    if (projectNotesPicker?.saving) event.preventDefault();
-  });
-  dialog.addEventListener('close', () => {
-    if (dialog.open) return;
-    projectNotesPicker = null;
-    $('#projectNotesChoices').replaceChildren();
-    $('#projectNotesSearch').value = '';
-  });
+  try {
+    const { theme, palette } = document.documentElement.dataset;
+    await window.luma.showProjectNote(projectId, projectNoteAnchor(), { light: theme === 'light', palette }, manage);
+  } catch (error) { console.warn('无法打开项目笔记', error); }
 }
 
 function renderProjects() {
@@ -4169,8 +4059,13 @@ function bindEvents() {
   });
   if (projectNotesAvailable) {
     $('#projectNotesAction').hidden = false;
-    bindProjectNotesPicker();
-    projectNoteEditor = LumaProjectNoteEditor.create({ pair: id => openProjectNote(id, true) });
+    window.luma.onProjectNoteLinks(links => {
+      linkedProjectNotes = new Set(links);
+      renderProjects();
+    });
+    new ResizeObserver(() => {
+      window.luma.trackProjectNote(projectNoteAnchor()).catch(() => {});
+    }).observe($('.todo-panel'));
   }
   $('#projectNotesAction')?.addEventListener('click', () => {
     const projectId = activeProjectMenuId;
