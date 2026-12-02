@@ -78,7 +78,10 @@ contextBridge.exposeInMainWorld('luma', {
   setWidgetMode: (payload) => ipcRenderer.invoke(
     'window:set-widget-mode',
     typeof payload === 'object' && payload !== null
-      ? { enabled: Boolean(payload.enabled), layout: payload.layout === 'editorial' ? 'editorial' : 'calendar' }
+      ? {
+          enabled: Boolean(payload.enabled),
+          layout: ['editorial', 'looseleaf'].includes(payload.layout) ? payload.layout : 'calendar',
+        }
       : Boolean(payload)
   ),
   onToggleWidgetMode: (listener) => {

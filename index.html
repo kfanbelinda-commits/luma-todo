@@ -171,15 +171,6 @@
       </section>
 
       <section id="widgetPanel" class="widget-panel panel" data-widget-layout="calendar" aria-hidden="true" hidden>
-        <div class="widget-toolbar no-drag">
-          <button id="widgetLayoutToggle" class="widget-tool-button" type="button" title="切换便签样式（双栏月历 / 竖排印刷）" aria-label="切换便签样式">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M10 4v16"/></svg>
-          </button>
-          <button id="widgetExitButton" class="widget-tool-button" type="button" title="返回完整 Luma" aria-label="返回完整 Luma">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
-          </button>
-        </div>
-
         <!-- Layout 2: Fantastical-style Horizontal Calendar + Multi-day Agenda & Todos -->
         <div id="widgetCalendarView" class="widget-cal-view">
           <aside class="widget-cal-left drag-region">
@@ -234,7 +225,8 @@
 
         <!-- Layout 4: Warm Looseleaf Dedicated Ruled Memo Pad -->
         <div id="widgetLooseleafView" class="widget-ll-view" hidden>
-          <header class="widget-ll-header drag-region">
+          <header class="widget-ll-header">
+            <div class="widget-ll-drag-bar drag-region" aria-hidden="true"></div>
             <div class="widget-ll-date-block">
               <span id="widgetLlDay" class="widget-ll-day">1</span>
               <div class="widget-ll-date-meta">
@@ -260,6 +252,14 @@
               <input id="widgetLlQuickInput" class="widget-quick-input" autocomplete="off" placeholder="记一条待办…" aria-label="快速添加今日待办" />
             </div>
           </div>
+        </div>
+        <div class="widget-toolbar no-drag">
+          <button id="widgetLayoutToggle" class="widget-tool-button" type="button" title="切换便签样式" aria-label="切换便签样式">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M10 4v16"/></svg>
+          </button>
+          <button id="widgetExitButton" class="widget-tool-button" type="button" title="返回完整 Luma" aria-label="返回完整 Luma">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+          </button>
         </div>
       </section>
     </main>

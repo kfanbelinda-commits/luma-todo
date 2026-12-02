@@ -34,6 +34,7 @@ html[data-theme="light"][data-palette="warm"] .app-shell.widget-mode {
 
 /* Base Dark (Graphite / Dusk) */
 .widget-panel {
+  --widget-toolbar-clearance: 67px;
   --w-hairline: rgba(255, 255, 255, 0.08);
   --w-soft-surface: rgba(255, 255, 255, 0.055);
   --w-accent-red: #e06c64;
@@ -116,7 +117,7 @@ html[data-theme="light"][data-palette="warm"] .widget-panel {
   background: transparent;
   color: var(--muted);
   cursor: pointer;
-  opacity: 0.36;
+  opacity: 0.65;
   transition: opacity 140ms ease, background 140ms ease, color 140ms ease;
 }
 
@@ -338,6 +339,7 @@ html[data-theme="light"][data-palette="warm"] .widget-cal-day-num {
 .widget-cal-drag-bar {
   height: 4px;
   flex: 0 0 auto;
+  margin-right: calc(var(--widget-toolbar-clearance) - 16px);
 }
 
 .widget-agenda-scroll {
@@ -548,6 +550,7 @@ html[data-theme="light"][data-palette="warm"] .widget-ed-num {
 .widget-ed-drag-bar {
   height: 6px;
   flex: 0 0 auto;
+  margin-right: calc(var(--widget-toolbar-clearance) - 16px);
 }
 
 .widget-ed-scroll {
@@ -740,13 +743,19 @@ html[data-theme="light"][data-palette="warm"] .widget-todo-row.is-done .widget-t
 }
 
 .widget-ll-header {
+  position: relative;
   flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 16px 56px 11px 28px;
+  padding: 16px var(--widget-toolbar-clearance) 11px 28px;
   border-bottom: 1.5px solid rgba(184, 98, 62, 0.34);
   user-select: none;
+}
+
+.widget-ll-drag-bar {
+  position: absolute;
+  inset: 0 var(--widget-toolbar-clearance) 0 0;
 }
 
 .widget-ll-date-block {
