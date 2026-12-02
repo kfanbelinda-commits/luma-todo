@@ -40,9 +40,14 @@ button, summary { -webkit-app-region: no-drag; }
   height: 100%;
   overflow: hidden;
   color: var(--ink);
-  background: var(--paper);
-  border: 1px solid var(--line);
-  border-radius: 16px;
+  background-color: var(--note-panel-backgroundColor, var(--paper));
+  background-image: var(--note-panel-backgroundImage, none);
+  background-size: var(--note-panel-backgroundSize, auto);
+  background-repeat: var(--note-panel-backgroundRepeat, repeat);
+  background-position: var(--note-panel-backgroundPosition, 0% 0%);
+  border: 1px solid var(--note-panel-borderColor, var(--line));
+  border-radius: var(--note-panel-borderRadius, 16px);
+  box-shadow: var(--note-panel-boxShadow, none);
 }
 .note-topbar {
   display: flex;
@@ -121,12 +126,12 @@ button, summary { -webkit-app-region: no-drag; }
   scrollbar-width: thin;
   scrollbar-color: var(--line) transparent;
 }
-.project-note-body { flex: 1; font-size: 14px; line-height: 1.62; overflow-wrap: anywhere; outline: none; }
+.project-note-body { flex: 1; font-size: var(--note-font-size, 14px); line-height: 1.62; overflow-wrap: anywhere; outline: none; }
 #projectNoteBody:empty::before { content: "写项目记录…"; color: var(--muted); pointer-events: none; }
 .project-note-body :is(h1, h2, h3, h4) { font-weight: 670; line-height: 1.35; margin: 14px 0 5px; }
-.project-note-body h1 { font-size: 22px; }
-.project-note-body h2 { font-size: 17px; }
-.project-note-body h3, .project-note-body h4 { font-size: 15px; }
+.project-note-body h1 { font-size: 1.57em; }
+.project-note-body h2 { font-size: 1.21em; }
+.project-note-body h3, .project-note-body h4 { font-size: 1.07em; }
 .project-note-body :first-child { margin-top: 0; }
 .project-note-body p { margin: 0 0 7px; }
 .project-note-body :is(ul, ol) { margin: 4px 0 10px; padding-inline-start: 19px; }
@@ -227,3 +232,45 @@ button, summary { -webkit-app-region: no-drag; }
 .project-note-conflict .project-note-toolbar button { width: auto; height: auto; font-size: 12px; }
 .project-notes-dialog .primary-button { background: var(--accent-wash); color: var(--accent); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+.note-resize-edge {
+  position: absolute;
+  z-index: 2;
+  inset: 13px auto 13px 0;
+  width: 9px;
+  cursor: ew-resize;
+  touch-action: none;
+  -webkit-app-region: no-drag;
+}
+:root[data-note-side="right"] .note-resize-edge { right: 0; left: auto; }
+.note-resize-edge::after {
+  position: absolute;
+  top: 50%;
+  left: 2px;
+  width: 3px;
+  height: 24px;
+  border-radius: 2px;
+  opacity: 0;
+  background: var(--accent);
+  content: "";
+}
+.note-resize-edge:is(:hover, :focus-visible, [data-dragging])::after { opacity: .55; }
+.note-sheet:has(.note-resize-edge[data-dragging]) { cursor: ew-resize; user-select: none; }
+#projectNoteFontSize {
+  margin-inline-start: auto;
+  min-width: 49px;
+  max-width: 76px;
+  min-height: 26px;
+  padding-inline: 4px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+}
+#projectNoteFontSize:hover { border-color: var(--line); background: var(--hover); }
+#projectNoteFontSize option { background: var(--paper); color: var(--ink); }
+@media (max-width: 285px) {
+  .project-note-toolbar { gap: 1px; padding-inline: 10px; }
+  .project-note-toolbar button { width: 25px; }
+}

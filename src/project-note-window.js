@@ -176,14 +176,95 @@ document.addEventListener('keydown', event => {
   }
 });
 
+const fontField = $('#projectNoteFontSize');
+const noteHost = document.documentElement;
+let fontSize;
+let fontScale = 1;
+
+function renderFont() {
+  fontField.value = fontSize == null ? '' : String(fontSize);
+  noteHost.style.setProperty('--note-font-size', (fontSize ?? (14 * fontScale)) + 'px');
+  fontField.title = fontSize ? '笔记字号 ' + fontSize : '笔记字号跟随待办';
+}
+
+fontField.addEventListener('change', async () => {
+  const previous = fontSize;
+  fontSize = fontField.value ? Number(fontField.value) : null;
+  renderFont();
+  try { await window.luma.setProjectNoteFontSize(fontSize); }
+  catch (error) {
+    fontSize = previous;
+    renderFont();
+    console.warn(error);
+  }
+});
+
+function applyNoteAppearance(appearance) {
+  const { light, palette, surface } = appearance;
+  noteHost.dataset.theme = light ? 'light' : 'dark';
+  noteHost.dataset.palette = palette;
+  fontScale = appearance.fontScale || 1;
+  for (const name of ['backgroundColor', 'backgroundImage', 'backgroundSize', 'backgroundRepeat', 'backgroundPosition',
+    'borderColor', 'borderRadius', 'boxShadow']) {
+    noteHost.style.setProperty('--note-panel-' + name, surface?.[name] || '');
+  }
+  for (const name of ['ink', 'muted']) noteHost.style.setProperty('--' + name, surface?.[name] || '');
+  renderFont();
+}
+
+function applyNoteEdge(side) {
+  noteHost.dataset.noteSide = side === 'right' ? 'right' : 'left';
+}
+
+const resizeEdge = $('#projectNoteResize');
+let pointer;
+let pendingResize;
+let resizeFrame;
+function requestResize(phase, x) {
+  window.luma.resizeProjectNote(phase, x).catch(console.warn);
+}
+resizeEdge.addEventListener('pointerdown', event => {
+  if (event.button !== 0 || pointer !== undefined) return;
+  event.preventDefault();
+  pointer = event.pointerId;
+  resizeEdge.setPointerCapture(pointer);
+  resizeEdge.dataset.dragging = '';
+  requestResize('start', event.screenX);
+});
+resizeEdge.addEventListener('pointermove', event => {
+  if (event.pointerId !== pointer) return;
+  pendingResize = event.screenX;
+  if (resizeFrame) return;
+  resizeFrame = requestAnimationFrame(() => {
+    resizeFrame = undefined;
+    requestResize('move', pendingResize);
+  });
+});
+function finishResize(event) {
+  if (event.pointerId !== pointer) return;
+  if (resizeFrame) cancelAnimationFrame(resizeFrame);
+  resizeFrame = undefined;
+  pointer = undefined;
+  delete resizeEdge.dataset.dragging;
+  requestResize(event.type === 'pointerup' ? 'end' : 'cancel', event.screenX);
+}
+for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) resizeEdge.addEventListener(event, finishResize);
+resizeEdge.addEventListener('keydown', event => {
+  if (!['ArrowRight', 'ArrowLeft'].includes(event.key)) return;
+  event.preventDefault();
+  const expanding = event.key === (noteHost.dataset.noteSide === 'right' ? 'ArrowRight' : 'ArrowLeft');
+  void window.luma.nudgeProjectNote(expanding ? 16 : -16);
+});
+
 function updateSelection(context) {
   if (!context) return;
   nextSelection = nextSelection.then(async () => {
     if (projectNotesPicker?.saving) return;
     if ($('#projectNotesDialog').open && context.project.id !== selection?.project.id) $('#projectNotesDialog').close();
     closeNavigator();
-    document.documentElement.dataset.theme = context.appearance.light ? 'light' : 'dark';
-    document.documentElement.dataset.palette = context.appearance.palette;
+    fontSize = context.fontSize;
+    applyNoteAppearance(context.appearance);
+    applyNoteEdge(context.side);
     if (!await editor.open(context.project)) return;
     selection = context;
     if (context.manage) void openPair(context.project.id);
@@ -193,5 +274,7 @@ function updateSelection(context) {
 }
 bindProjectNotesPicker();
 window.luma.onProjectNoteSelection(updateSelection);
+window.luma.onProjectNoteAppearance(applyNoteAppearance);
+window.luma.onProjectNoteEdge(applyNoteEdge);
 window.luma.onProjectNoteClose(() => { void editor.close(); });
 window.luma.projectNoteSelection().then(updateSelection).catch(console.warn);

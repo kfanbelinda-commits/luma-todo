@@ -7,36 +7,122 @@ const page = path.join(__dirname, '../src/project-note-window.html');
 const pageUrl = pathToFileURL(page).href;
 const separation = 10;
 
-function anchoredBounds(anchor, area) {
+const minWidth = 240;
+const maxWidth = 880;
+
+function availableWidths(anchor, area) {
+  return {
+    left: anchor.x - separation - area.x,
+    right: area.x + area.width - (anchor.x + anchor.width + separation),
+  };
+}
+
+function anchoredBounds(anchor, area, preferredWidth, preferredSide) {
   const scale = Math.min(1, area.width / anchor.width, area.height / anchor.height);
-  const width = Math.round(anchor.width * scale);
+  let width = preferredWidth ? Math.round(Math.min(preferredWidth, area.width)) : Math.round(anchor.width * scale);
   const height = Math.round(anchor.height * scale);
-  const rightEdge = area.x + area.width;
-  const left = anchor.x - separation - width;
-  const right = anchor.x + anchor.width + separation;
-  const x = left >= area.x ? left : right + width <= rightEdge ? right : area.x;
+  const space = availableWidths(anchor, area);
+  let side = preferredSide && space[preferredSide] >= width ? preferredSide : '';
+  if (!side) side = space.left >= width ? 'left' : space.right >= width ? 'right' : '';
+  if (!side && preferredWidth && Math.max(space.left, space.right) >= minWidth) {
+    side = space.left >= minWidth ? 'left' : 'right';
+    width = Math.min(width, space[side]);
+  }
+  const x = side === 'left' ? anchor.x - separation - width
+    : side === 'right' ? anchor.x + anchor.width + separation : area.x;
   const y = Math.max(area.y, Math.min(anchor.y, area.y + area.height - height));
   return { x, y, width, height };
 }
 
-function createProjectNoteWindow({ BrowserWindow, screen, canClose }) {
+function resizeWidth(startWidth, startX, cursorX, side, available) {
+  const limit = Math.max(1, Math.min(maxWidth, available));
+  const delta = side === 'right' ? cursorX - startX : startX - cursorX;
+  return Math.round(Math.max(Math.min(minWidth, limit), Math.min(limit, startWidth + delta)));
+}
+
+function createProjectNoteWindow({ BrowserWindow, screen, canClose, getSettings, saveSettings }) {
   let entry = null;
   let request;
 
-  function reposition() {
-    if (!entry || entry.owner.isDestroyed() || entry.window.isDestroyed()) return;
+  function geometry() {
     const frame = entry.owner.getContentBounds();
     const zoom = entry.owner.webContents.getZoomFactor();
-    const rect = entry.rect;
+    const { x, y, width, height } = entry.rect;
     const anchor = {
-      x: frame.x + Math.round(rect.x * zoom),
-      y: frame.y + Math.round(rect.y * zoom),
-      width: Math.max(1, Math.round(rect.width * zoom)),
-      height: Math.max(1, Math.round(rect.height * zoom)),
+      x: frame.x + Math.round(x * zoom),
+      y: frame.y + Math.round(y * zoom),
+      width: Math.max(1, Math.round(width * zoom)),
+      height: Math.max(1, Math.round(height * zoom)),
     };
-    const bounds = anchoredBounds(anchor, screen.getDisplayMatching(anchor).workArea);
+    return { anchor, area: screen.getDisplayMatching(anchor).workArea };
+  }
+
+  function reposition() {
+    if (!entry || entry.owner.isDestroyed() || entry.window.isDestroyed()) return;
+    const { anchor, area } = geometry();
+    const bounds = anchoredBounds(anchor, area, entry.width, entry.preferredSide);
     const before = entry.window.getBounds();
     if (Object.keys(bounds).some(key => before[key] !== bounds[key])) entry.window.setBounds(bounds, false);
+    const side = bounds.x >= anchor.x + anchor.width ? 'right' : 'left';
+    if (entry.side !== side) {
+      entry.side = side;
+      if (entry.loaded) entry.window.webContents.send('project-note:edge', side);
+    }
+  }
+
+  function refreshLayer() {
+    if (!entry || entry.owner.isDestroyed() || entry.window.isDestroyed()) return;
+    const { owner, window } = entry;
+    const allWorkspaces = owner.isVisibleOnAllWorkspaces();
+    if (window.isVisibleOnAllWorkspaces() !== allWorkspaces) {
+      window.setVisibleOnAllWorkspaces(allWorkspaces, { visibleOnFullScreen: false, skipTransformProcessType: true });
+    }
+    if (window.isAlwaysOnTop() !== owner.isAlwaysOnTop()) window.setAlwaysOnTop(owner.isAlwaysOnTop());
+  }
+
+  function resize(phase, x) {
+    if (!entry || !entry.loaded) return;
+    if (phase === 'cancel') {
+      if (entry.drag) {
+        entry.width = entry.drag.prior;
+        entry.preferredSide = entry.drag.priorSide;
+        entry.drag = null;
+        reposition();
+      }
+      return;
+    }
+    if (!Number.isFinite(x) || Math.abs(x) > 100000) return;
+    if (phase === 'start') {
+      const { anchor, area } = geometry();
+      const side = entry.side;
+      const width = entry.window.getBounds().width;
+      entry.drag = { x, side, width, prior: entry.width, priorSide: entry.preferredSide,
+        available: Math.max(width, availableWidths(anchor, area)[side]) };
+      return;
+    }
+    const drag = entry.drag;
+    if (!drag || !['move', 'end'].includes(phase)) return;
+    if (x !== drag.x || entry.width !== drag.prior) {
+      entry.width = resizeWidth(drag.width, drag.x, x, drag.side, drag.available);
+      entry.preferredSide = drag.side;
+      reposition();
+    }
+    if (phase === 'end') {
+      entry.drag = null;
+      if (entry.width !== drag.prior) saveSettings({ width: entry.width });
+    }
+  }
+
+  function nudgeWidth(delta) {
+    if (!entry || !entry.loaded || ![-16, 16].includes(delta)) return;
+    const { anchor, area } = geometry();
+    const width = entry.window.getBounds().width;
+    const side = entry.side;
+    entry.width = resizeWidth(width, 0, side === 'left' ? -delta : delta, side,
+      Math.max(width, availableWidths(anchor, area)[side]));
+    entry.preferredSide = side;
+    reposition();
+    saveSettings({ width: entry.width });
   }
 
   function validRect(rect) {
@@ -44,10 +130,14 @@ function createProjectNoteWindow({ BrowserWindow, screen, canClose }) {
       && rect.x >= 0 && rect.y >= 0 && rect.width >= 200 && rect.height >= 240;
   }
 
-  function track(owner, rect) {
+  function track(owner, rect, appearance) {
     if (entry?.owner !== owner || !validRect(rect)) return;
     entry.rect = rect;
     reposition();
+    if (appearance && JSON.stringify(appearance) !== JSON.stringify(request.appearance)) {
+      request = { ...request, appearance };
+      if (entry.loaded) entry.window.webContents.send('project-note:appearance', appearance);
+    }
   }
 
   async function open(owner, project, rect, appearance, manage, projects) {
@@ -56,7 +146,7 @@ function createProjectNoteWindow({ BrowserWindow, screen, canClose }) {
     if (entry && !entry.window.isDestroyed()) {
       track(owner, rect);
       if (!entry.loaded) return;
-      entry.window.webContents.send('project-note:selection', request);
+      entry.window.webContents.send('project-note:selection', current());
       entry.window.show();
       return;
     }
@@ -64,14 +154,17 @@ function createProjectNoteWindow({ BrowserWindow, screen, canClose }) {
     const window = new BrowserWindow({
       parent: owner, show: false, frame: false, transparent: true, backgroundColor: '#00000000',
       title: 'Luma Todo 项目笔记', resizable: false, movable: false, fullscreenable: false,
-      minimizable: false, maximizable: false, hasShadow: true, skipTaskbar: true,
+      minimizable: false, maximizable: false, hasShadow: false, skipTaskbar: true,
       webPreferences: {
         preload: path.join(__dirname, 'project-note-preload.cjs'),
         contextIsolation: true, nodeIntegration: false, sandbox: true,
       },
     });
-    const created = { window, owner, rect, loaded: false, closing: false };
+    const settings = getSettings();
+    const width = Number.isFinite(settings.width) && settings.width >= minWidth ? Math.min(settings.width, maxWidth) : undefined;
+    const created = { window, owner, rect, width, loaded: false, closing: false };
     entry = created;
+    refreshLayer();
     window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     window.webContents.on('will-navigate', event => event.preventDefault());
     function askToClose() {
@@ -86,10 +179,12 @@ function createProjectNoteWindow({ BrowserWindow, screen, canClose }) {
     owner.on('move', reposition);
     owner.on('resize', reposition);
     owner.on('hide', askToClose);
+    owner.on('always-on-top-changed', refreshLayer);
     window.once('closed', () => {
       owner.removeListener('move', reposition);
       owner.removeListener('resize', reposition);
       owner.removeListener('hide', askToClose);
+      owner.removeListener('always-on-top-changed', refreshLayer);
       if (entry === created) entry = null;
     });
     reposition();
@@ -115,7 +210,7 @@ function createProjectNoteWindow({ BrowserWindow, screen, canClose }) {
   function select(project, projects) {
     if (!entry || !entry.loaded) return;
     request = { ...request, project, projects, manage: false };
-    entry.window.webContents.send('project-note:selection', request);
+    entry.window.webContents.send('project-note:selection', current());
   }
 
   function close() {
@@ -124,7 +219,8 @@ function createProjectNoteWindow({ BrowserWindow, screen, canClose }) {
     entry.window.close();
   }
 
-  return { open, track, accepts, close, select, current: () => request };
+  const current = () => request && { ...request, side: entry?.side, fontSize: getSettings().fontSize };
+  return { open, track, accepts, close, select, refreshLayer, resize, nudgeWidth, current };
 }
 
-module.exports = { createProjectNoteWindow, anchoredBounds };
+module.exports = { createProjectNoteWindow, anchoredBounds, resizeWidth };

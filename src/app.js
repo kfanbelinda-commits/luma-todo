@@ -728,10 +728,22 @@ function projectNoteAnchor() {
   return { x, y, width, height };
 }
 
+function projectNoteAppearance() {
+  const root = document.documentElement;
+  const { theme, palette } = root.dataset;
+  const style = getComputedStyle($('.todo-panel'));
+  const { backgroundColor, backgroundImage, backgroundSize, backgroundRepeat, backgroundPosition, borderColor, borderRadius, boxShadow } = style;
+  return {
+    light: theme === 'light', palette,
+    fontScale: Number(root.style.getPropertyValue('--luma-font-scale')) || 1,
+    surface: { backgroundColor, backgroundImage, backgroundSize, backgroundRepeat, backgroundPosition, borderColor, borderRadius, boxShadow,
+      ink: style.getPropertyValue('--ink').trim(), muted: style.getPropertyValue('--muted').trim() },
+  };
+}
+
 async function openProjectNote(projectId, manage = false) {
   try {
-    const { theme, palette } = document.documentElement.dataset;
-    await window.luma.showProjectNote(projectId, projectNoteAnchor(), { light: theme === 'light', palette }, manage);
+    await window.luma.showProjectNote(projectId, projectNoteAnchor(), projectNoteAppearance(), manage);
   } catch (error) { console.warn('无法打开项目笔记', error); }
 }
 
@@ -4063,9 +4075,18 @@ function bindEvents() {
       linkedProjectNotes = new Set(links);
       renderProjects();
     });
-    new ResizeObserver(() => {
-      window.luma.trackProjectNote(projectNoteAnchor()).catch(() => {});
-    }).observe($('.todo-panel'));
+    let appearanceFrame;
+    const trackNote = () => {
+      if (appearanceFrame) return;
+      appearanceFrame = requestAnimationFrame(() => {
+        appearanceFrame = null;
+        window.luma.trackProjectNote(projectNoteAnchor(), projectNoteAppearance()).catch(() => {});
+      });
+    };
+    new ResizeObserver(trackNote).observe($('.todo-panel'));
+    new MutationObserver(trackNote).observe(document.documentElement, {
+      attributeFilter: ['style', 'data-theme', 'data-palette'],
+    });
   }
   $('#projectNotesAction')?.addEventListener('click', () => {
     const projectId = activeProjectMenuId;

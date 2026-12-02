@@ -446,6 +446,7 @@ function syncMacDesktopPinState() {
     visibleOnFullScreen: false,
     skipTransformProcessType: true,
   });
+  projectNoteWindow?.refreshLayer();
 }
 
 async function setPinnedState(enabled) {
@@ -3165,16 +3166,41 @@ if (IS_MAC) {
     },
     apple: appleNoteContent,
   });
-  const noteWindow = createProjectNoteWindow({ BrowserWindow, screen, canClose: () => app.isQuitting });
+  const noteWindowSettings = () => localData.projectNoteWindowSettings();
+  const setNoteWindowSettings = patch => localData.configure({ projectNoteWindow: { ...noteWindowSettings(), ...patch } });
+  const noteWindow = projectNoteWindow = createProjectNoteWindow({
+    BrowserWindow, screen, canClose: () => app.isQuitting,
+    getSettings: noteWindowSettings, saveSettings: setNoteWindowSettings,
+  });
+  const noteAppearance = value => {
+    const surface = {};
+    for (const name of ['backgroundColor', 'backgroundImage', 'backgroundSize', 'backgroundRepeat', 'backgroundPosition',
+      'borderColor', 'borderRadius', 'boxShadow', 'ink', 'muted']) {
+      const text = value?.surface?.[name];
+      if (typeof text === 'string' && text.length <= 1800) surface[name] = text;
+    }
+    return {
+      light: value?.light === true,
+      palette: ['paper', 'warm', 'dusk'].includes(value?.palette) ? value.palette : '',
+      fontScale: [0.84, 0.92, 1, 1.12, 1.24].includes(value?.fontScale) ? value.fontScale : 1,
+      surface,
+    };
+  };
   const noteHandle = (channel, handler) => trustedHandle(channel, (_event, ...args) => handler(...args), noteWindow.accepts);
   trustedHandle('project-note:show', (_event, id, rect, appearance, manage) => {
     const project = lookupProject(id);
     if (!project) throw new Error('找不到这个分类。');
     return noteWindow.open(mainWindow, { id: project.id, name: project.name, color: project.color },
-      rect, { light: appearance?.light === true, palette: String(appearance?.palette || '') }, manage === true, listProjects());
+      rect, noteAppearance(appearance), manage === true, listProjects());
   });
-  trustedHandle('project-note:track', (_event, rect) => noteWindow.track(mainWindow, rect));
+  trustedHandle('project-note:track', (_event, rect, appearance) => noteWindow.track(mainWindow, rect, noteAppearance(appearance)));
   noteHandle('project-note:selection', () => noteWindow.current());
+  noteHandle('project-note:resize', (phase, x) => noteWindow.resize(phase, x));
+  noteHandle('project-note:nudge', (delta) => noteWindow.nudgeWidth(delta));
+  noteHandle('project-note:font-size', size => {
+    if (![null, 12, 14, 16, 18, 20].includes(size)) throw new Error('无效字号');
+    setNoteWindowSettings({ fontSize: size });
+  });
   noteHandle('project-note:select', id => {
     const projects = listProjects();
     const project = projects.find(item => item.id === id);
