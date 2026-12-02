@@ -140,10 +140,25 @@ button, summary { -webkit-app-region: no-drag; }
 .project-note-body h3, .project-note-body h4 { font-size: 1.07em; }
 .project-note-body :first-child { margin-top: 0; }
 .project-note-body p { margin: 0 0 7px; }
-.project-note-body :is(ul, ol) { margin: 4px 0 10px; padding-inline-start: 19px; }
+.project-note-body :is(ul, ol) { margin: 4px 0 10px; padding-inline-start: 20px; }
 .project-note-body li + li { margin-top: 3px; }
-.project-note-body li:has(> .project-note-checkbox:first-child) { list-style-type: none; }
-.project-note-checkbox { color: var(--accent); cursor: pointer; }
+.project-note-body :is(div, p):has(> .project-note-checkbox:first-child) {
+  padding-inline-start: 20px;
+  text-indent: -20px;
+}
+.project-note-body li:has(> .project-note-checkbox:first-child) {
+  list-style-type: none;
+  text-indent: -20px;
+}
+.project-note-checkbox {
+  display: inline-block;
+  width: 15px;
+  margin-right: 1px;
+  text-align: center;
+  text-indent: 0;
+  color: var(--accent);
+  cursor: pointer;
+}
 .project-note-body::highlight(luma-completed-note-item) {
   color: var(--muted);
   text-decoration: line-through;
@@ -364,9 +379,11 @@ button, summary { -webkit-app-region: no-drag; }
 }
 :root[data-theme="light"][data-palette="warm"] .project-note-checkbox {
   display: inline-block;
-  width: .93em;
-  height: .93em;
-  vertical-align: -.06em;
+  width: 14px;
+  height: 14px;
+  margin-right: 2px;
+  vertical-align: -.14em;
+  text-indent: 0;
   color: transparent;
   background: url("warm-assets/ll-check-rest.svg") center / contain no-repeat;
 }

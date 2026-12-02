@@ -264,6 +264,103 @@
       if ((event.key === ' ' || event.key === 'Enter') && event.target.matches('.project-note-checkbox')) {
         event.preventDefault();
         event.target.click();
+        return;
+      }
+      if (content.contentEditable === 'false' || event.isComposing) return;
+      const selected = window.getSelection();
+      if (!selected.rangeCount || !content.contains(selected.anchorNode)) return;
+      const range = selected.getRangeAt(0);
+      if (!range.collapsed) return;
+      const block = findLineBlock(range.startContainer);
+      if (!block) return;
+
+      const beforeRange = document.createRange();
+      beforeRange.setStart(block, 0);
+      beforeRange.setEnd(range.startContainer, range.startOffset);
+      const beforeText = beforeRange.toString().replace(/[\u200b\u200c\u200d\ufeff]/g, '');
+      const first = firstMeaningfulNode(block);
+      const hasCheckbox = Boolean(
+        (first?.nodeType === Node.ELEMENT_NODE && first.matches('.project-note-checkbox'))
+        || (first?.nodeType === Node.TEXT_NODE && /^[☐☑]/.test(first.data))
+      );
+      const hasDash = Boolean(first?.nodeType === Node.TEXT_NODE && /^\s*[-–—][\u00a0 ]+/.test(first.data));
+
+      if (event.key === 'Backspace') {
+        if (hasCheckbox && /^[☐☑][\u00a0 ]?$/.test(beforeText)) {
+          event.preventDefault();
+          removeLeadingCheckbox(block);
+          if (block.tagName === 'LI') exitListIfNeeded(block);
+          else {
+            if (!block.textContent.replace(/[\u200b\u200c\u200d\ufeff]/g, '').trim() && !block.querySelector('br')) {
+              block.append(document.createElement('br'));
+            }
+            const nextRange = document.createRange();
+            nextRange.setStart(block, 0);
+            nextRange.collapse(true);
+            selected.removeAllRanges();
+            selected.addRange(nextRange);
+          }
+          changed();
+          return;
+        }
+        if (hasDash && /^\s*[-–—][\u00a0 ]$/.test(beforeText)) {
+          event.preventDefault();
+          removeLeadingDash(block);
+          if (!block.textContent.replace(/[\u200b\u200c\u200d\ufeff]/g, '').trim() && !block.querySelector('br')) {
+            block.append(document.createElement('br'));
+          }
+          const nextRange = document.createRange();
+          nextRange.setStart(block, 0);
+          nextRange.collapse(true);
+          selected.removeAllRanges();
+          selected.addRange(nextRange);
+          changed();
+          return;
+        }
+        if (block.tagName === 'LI' && beforeText === '') {
+          event.preventDefault();
+          exitListIfNeeded(block);
+          changed();
+          return;
+        }
+      }
+
+      if (event.key === 'Enter' && !event.shiftKey && (hasCheckbox || hasDash)) {
+        const fullText = block.textContent.replace(/[\u200b\u200c\u200d\ufeff]/g, '');
+        const bodyText = hasCheckbox
+          ? fullText.replace(/^[☐☑][\u00a0 ]?/, '').trim()
+          : fullText.replace(/^\s*[-–—][\u00a0 ]+/, '').trim();
+        event.preventDefault();
+        if (!bodyText) {
+          if (hasCheckbox) removeLeadingCheckbox(block);
+          else removeLeadingDash(block);
+          if (!block.querySelector('br')) block.append(document.createElement('br'));
+          const nextRange = document.createRange();
+          nextRange.setStart(block, 0);
+          nextRange.collapse(true);
+          selected.removeAllRanges();
+          selected.addRange(nextRange);
+          changed();
+          return;
+        }
+        const tailRange = document.createRange();
+        tailRange.setStart(range.endContainer, range.endOffset);
+        tailRange.setEnd(block, block.childNodes.length);
+        const tailFragment = tailRange.extractContents();
+        const nextLine = document.createElement('div');
+        if (hasCheckbox) {
+          const box = checkmark(false);
+          const space = document.createTextNode('\u00a0');
+          nextLine.append(box, space, tailFragment);
+          block.after(nextLine);
+          placeCaretAfter(space);
+        } else {
+          const dashNode = document.createTextNode('- ');
+          nextLine.append(dashNode, tailFragment);
+          block.after(nextLine);
+          placeCaretAfter(dashNode);
+        }
+        changed();
       }
     });
 
@@ -427,8 +524,37 @@
               placeCaretAfter(dashNode);
             }
           }
-        } else if (format === 'heading') document.execCommand('formatBlock', false, 'h2');
-        else if (format === 'highlight') document.execCommand('hiliteColor', false, '#f7dd7e');
+        } else if (format === 'heading') {
+          let block = ensureCurrentLineBlock();
+          if (block) {
+            if (/^H[1-4]$/.test(block.tagName)) {
+              const div = document.createElement('div');
+              div.append(...block.childNodes);
+              if (!div.childNodes.length) div.append(document.createElement('br'));
+              block.replaceWith(div);
+              const selected = window.getSelection();
+              const range = document.createRange();
+              range.selectNodeContents(div);
+              range.collapse(false);
+              selected.removeAllRanges();
+              selected.addRange(range);
+            } else {
+              block = exitListIfNeeded(block) || block;
+              removeLeadingCheckbox(block);
+              removeLeadingDash(block);
+              const h2 = document.createElement('h2');
+              h2.append(...block.childNodes);
+              if (!h2.childNodes.length) h2.append(document.createElement('br'));
+              block.replaceWith(h2);
+              const selected = window.getSelection();
+              const range = document.createRange();
+              range.selectNodeContents(h2);
+              range.collapse(false);
+              selected.removeAllRanges();
+              selected.addRange(range);
+            }
+          }
+        } else if (format === 'highlight') document.execCommand('hiliteColor', false, '#f7dd7e');
         else document.execCommand(format);
         changed();
       });
