@@ -274,6 +274,114 @@
         caret = selected.getRangeAt(0).cloneRange();
       }
     });
+    function findLineBlock(node) {
+      const startEl = node?.nodeType === Node.ELEMENT_NODE ? node : node?.parentElement;
+      if (!startEl || !content.contains(startEl)) return null;
+      let cur = startEl;
+      while (cur && cur !== content) {
+        if (/^(LI|P|DIV|H1|H2|H3|H4|BLOCKQUOTE)$/.test(cur.tagName)) return cur;
+        cur = cur.parentElement;
+      }
+      return null;
+    }
+
+    function ensureCurrentLineBlock() {
+      const selected = window.getSelection();
+      if (!selected.rangeCount || !content.contains(selected.anchorNode)) {
+        const div = document.createElement('div');
+        div.append(document.createElement('br'));
+        content.append(div);
+        const range = document.createRange();
+        range.setStart(div, 0);
+        range.collapse(true);
+        selected.removeAllRanges();
+        selected.addRange(range);
+        return div;
+      }
+      let block = findLineBlock(selected.anchorNode);
+      if (block) return block;
+      const anchor = selected.anchorNode;
+      let direct = anchor;
+      while (direct && direct.parentNode !== content) direct = direct.parentNode;
+      if (!direct) return null;
+      const isBreak = n => n && (n.nodeName === 'BR' || (n.nodeType === Node.ELEMENT_NODE && /^(LI|P|DIV|UL|OL|H1|H2|H3|H4|BLOCKQUOTE)$/.test(n.tagName)));
+      let first = direct;
+      while (first.previousSibling && !isBreak(first.previousSibling)) first = first.previousSibling;
+      let last = direct;
+      while (last.nextSibling && !isBreak(last.nextSibling)) last = last.nextSibling;
+      const div = document.createElement('div');
+      content.insertBefore(div, first);
+      let cur = first;
+      while (cur) {
+        const next = cur === last ? null : cur.nextSibling;
+        div.append(cur);
+        cur = next;
+      }
+      if (div.nextSibling?.nodeName === 'BR') div.nextSibling.remove();
+      const range = document.createRange();
+      range.selectNodeContents(div);
+      range.collapse(false);
+      selected.removeAllRanges();
+      selected.addRange(range);
+      return div;
+    }
+
+    function firstMeaningfulNode(block) {
+      for (const child of block.childNodes) {
+        if (child.nodeType === Node.TEXT_NODE && !child.data.replace(/[\u200b\u200c\u200d\ufeff]/g, '')) continue;
+        return child;
+      }
+      return null;
+    }
+
+    function removeLeadingCheckbox(block) {
+      if (!block) return false;
+      const first = firstMeaningfulNode(block);
+      if (!first) return false;
+      if (first.nodeType === Node.ELEMENT_NODE && first.matches('.project-note-checkbox')) {
+        const next = first.nextSibling;
+        first.remove();
+        if (next?.nodeType === Node.TEXT_NODE) {
+          next.data = next.data.replace(/^[\u00a0 ]/, '');
+          if (!next.data) next.remove();
+        }
+        return true;
+      }
+      if (first.nodeType === Node.TEXT_NODE && /^[☐☑][\u00a0 ]?/.test(first.data)) {
+        first.data = first.data.replace(/^[☐☑][\u00a0 ]?/, '');
+        if (!first.data) first.remove();
+        return true;
+      }
+      return false;
+    }
+
+    function removeLeadingDash(block) {
+      if (!block) return false;
+      const first = firstMeaningfulNode(block);
+      if (first?.nodeType === Node.TEXT_NODE && /^\s*[-–—][\u00a0 ]+/.test(first.data)) {
+        first.data = first.data.replace(/^\s*[-–—][\u00a0 ]+/, '');
+        if (!first.data) first.remove();
+        return true;
+      }
+      return false;
+    }
+
+    function exitListIfNeeded(block) {
+      if (!block || block.tagName !== 'LI') return block;
+      const listCmd = block.parentElement?.tagName === 'OL' ? 'insertOrderedList' : 'insertUnorderedList';
+      document.execCommand(listCmd);
+      return ensureCurrentLineBlock();
+    }
+
+    function placeCaretAfter(node) {
+      const selected = window.getSelection();
+      const range = document.createRange();
+      range.setStartAfter(node);
+      range.collapse(true);
+      selected.removeAllRanges();
+      selected.addRange(range);
+    }
+
     for (const button of dialog.querySelectorAll('[data-note-format]')) {
       button.addEventListener('mousedown', event => event.preventDefault());
       button.addEventListener('click', () => {
@@ -286,23 +394,40 @@
         }
         const { noteFormat: format } = button.dataset;
         if (format === 'check') {
-          const selected = window.getSelection();
-          const target = selected.rangeCount ? selected.getRangeAt(0) : document.createRange();
-          if (!content.contains(target.commonAncestorContainer)) {
-            target.selectNodeContents(content);
-            target.collapse(false);
+          let block = ensureCurrentLineBlock();
+          if (block) {
+            const hadCheckbox = removeLeadingCheckbox(block);
+            if (hadCheckbox) {
+              if (block.tagName === 'LI') exitListIfNeeded(block);
+            } else {
+              block = exitListIfNeeded(block) || block;
+              removeLeadingDash(block);
+              const space = document.createTextNode('\u00a0');
+              const box = checkmark(false);
+              block.prepend(box, space);
+              placeCaretAfter(space);
+            }
           }
-          target.collapse(true);
-          const space = document.createTextNode(' ');
-          const nodes = document.createDocumentFragment();
-          nodes.append(checkmark(false), space);
-          target.insertNode(nodes);
-          target.setStartAfter(space);
-          target.collapse(true);
-          selected.removeAllRanges();
-          selected.addRange(target);
-        } else if (format === 'dash') document.execCommand('insertText', false, '- ');
-        else if (format === 'heading') document.execCommand('formatBlock', false, 'h2');
+        } else if (format === 'insertUnorderedList') {
+          const block = ensureCurrentLineBlock();
+          if (block) {
+            removeLeadingCheckbox(block);
+            removeLeadingDash(block);
+          }
+          document.execCommand('insertUnorderedList');
+        } else if (format === 'dash') {
+          let block = ensureCurrentLineBlock();
+          if (block) {
+            const hadDash = removeLeadingDash(block);
+            if (!hadDash) {
+              block = exitListIfNeeded(block) || block;
+              removeLeadingCheckbox(block);
+              const dashNode = document.createTextNode('- ');
+              block.prepend(dashNode);
+              placeCaretAfter(dashNode);
+            }
+          }
+        } else if (format === 'heading') document.execCommand('formatBlock', false, 'h2');
         else if (format === 'highlight') document.execCommand('hiliteColor', false, '#f7dd7e');
         else document.execCommand(format);
         changed();

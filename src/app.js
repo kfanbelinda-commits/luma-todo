@@ -1244,7 +1244,40 @@ function renderCalendar() {
         draggedTaskId = null;
         item.classList.remove('dragging');
         document.querySelectorAll('.calendar-day.drag-over').forEach((day) => day.classList.remove('drag-over'));
+        document.querySelectorAll('.day-event.drop-before, .day-event.drop-after').forEach((el) => el.classList.remove('drop-before', 'drop-after'));
       });
+      if (!calendarEvent && !visuallyCompleted) {
+        item.addEventListener('dragover', (dragEvent) => {
+          if (!draggedTaskId || draggedCalendarEvent || draggedTaskId === task.id) return;
+          dragEvent.preventDefault();
+          dragEvent.stopPropagation();
+          dragEvent.dataTransfer.dropEffect = 'move';
+          const rect = item.getBoundingClientRect();
+          const before = dragEvent.clientY < rect.top + rect.height / 2;
+          document.querySelectorAll('.day-event.drop-before, .day-event.drop-after').forEach((el) => {
+            if (el !== item) el.classList.remove('drop-before', 'drop-after');
+          });
+          item.classList.toggle('drop-before', before);
+          item.classList.toggle('drop-after', !before);
+          cell.classList.add('drag-over');
+        });
+        item.addEventListener('dragleave', () => {
+          item.classList.remove('drop-before', 'drop-after');
+        });
+        item.addEventListener('drop', async (dropEvent) => {
+          if (!draggedTaskId || draggedCalendarEvent) return;
+          const draggedId = draggedTaskId;
+          if (draggedId === task.id) return;
+          dropEvent.preventDefault();
+          dropEvent.stopPropagation();
+          const rect = item.getBoundingClientRect();
+          const position = dropEvent.clientY < rect.top + rect.height / 2 ? 'before' : 'after';
+          item.classList.remove('drop-before', 'drop-after');
+          cell.classList.remove('drag-over');
+          draggedTaskId = null;
+          await reorderCalendarTodo(draggedId, task.id, position);
+        });
+      }
       item.addEventListener('click', (clickEvent) => {
         clickEvent.stopPropagation();
         if (calendarEvent) openCalendarDetail(key);
@@ -1644,6 +1677,34 @@ function syncCalendarEventEndTimeState() {
   if (normalizedStart && (!endTimeInput.value || endTimeInput.value === '全天')) {
     endTimeInput.value = addMinutesToTime(normalizedStart, 30);
   }
+}
+
+async function reorderCalendarTodo(draggedId, targetId, position = 'before') {
+  const dragged = state.tasks.find((item) => item.id === draggedId);
+  const target = state.tasks.find((item) => item.id === targetId);
+  if (!dragged || !target || dragged.id === target.id) return;
+  if (dragged.completed || target.completed) return;
+  if (isCalendarEvent(dragged) || isCalendarEvent(target)) return;
+  if (dragged.googleCalendarExternal || dragged.appleCalendarReadOnly || dragged.syncTarget === 'external-calendar') return;
+  if (target.googleCalendarExternal || target.appleCalendarReadOnly || target.syncTarget === 'external-calendar') return;
+  const targetDate = target.dueDate;
+  if (!targetDate) return;
+  const siblings = state.tasks
+    .filter((item) => !isCalendarEvent(item) && !item.completed && item.dueDate === targetDate && item.id !== dragged.id)
+    .sort(taskSort);
+  const targetIndex = siblings.findIndex((item) => item.id === target.id);
+  if (targetIndex === -1) return;
+  const insertAt = position === 'after' ? targetIndex + 1 : targetIndex;
+  siblings.splice(insertAt, 0, dragged);
+  const now = Date.now();
+  dragged.dueDate = targetDate;
+  const base = Math.min(...siblings.map((item) => Number(item.order ?? item.createdAt ?? now)), now);
+  siblings.forEach((item, index) => {
+    item.order = base + index * 1000;
+  });
+  dragged.updatedAt = now;
+  await persist();
+  render();
 }
 
 function setCalendarItemMode(mode) {

@@ -5081,4 +5081,24 @@ html[data-palette="dusk"] :is(
   background-color: #2a2018;
 }
 
+/* Lock calendar day header & span bar vertical alignment across crowded and empty cells */
+.calendar-day > .day-number,
+.calendar-day > .day-heading {
+  flex: 0 0 26px;
+  height: 26px;
+}
+.calendar-day > .day-spans {
+  flex: 0 0 auto;
+}
+.calendar-day > .day-events {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.day-event.drop-before {
+  box-shadow: inset 0 2px 0 var(--action-primary);
+}
+.day-event.drop-after {
+  box-shadow: inset 0 -2px 0 var(--action-primary);
+}
+
 

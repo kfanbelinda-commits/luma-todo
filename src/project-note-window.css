@@ -142,6 +142,7 @@ button, summary { -webkit-app-region: no-drag; }
 .project-note-body p { margin: 0 0 7px; }
 .project-note-body :is(ul, ol) { margin: 4px 0 10px; padding-inline-start: 19px; }
 .project-note-body li + li { margin-top: 3px; }
+.project-note-body li:has(> .project-note-checkbox:first-child) { list-style-type: none; }
 .project-note-checkbox { color: var(--accent); cursor: pointer; }
 .project-note-body::highlight(luma-completed-note-item) {
   color: var(--muted);
