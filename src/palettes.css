@@ -916,3 +916,37 @@ html[data-palette="dusk"] .new-project-button:focus-visible {
   opacity: 1;
 }
 .project-note:focus-visible { outline: 2px solid var(--action-focus-ring); }
+
+dialog.project-notes-dialog {
+  width: min(364px, calc(100% - 20px));
+  max-height: calc(100% - 20px);
+}
+.project-notes-dialog form { gap: 10px; }
+.project-notes-dialog h3 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.project-notes-dialog .modal-title { gap: 8px; }
+.project-notes-dialog input[type="search"],
+.project-notes-dialog select { min-width: 0; width: 100%; }
+.project-notes-dialog select {
+  padding: 5px;
+  border: 1px solid var(--action-border);
+  border-radius: 8px;
+  background: var(--action-soft);
+  color: var(--ink);
+  font: inherit;
+}
+.project-notes-dialog option { padding: 5px 6px; }
+.project-notes-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+#projectNotesStatus {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+#projectNotesStatus:empty { display: none; }

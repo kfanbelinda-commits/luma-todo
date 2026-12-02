@@ -66,7 +66,7 @@ contextBridge.exposeInMainWorld('luma', {
   platform: process.platform,
   ...(process.platform === 'darwin' ? {
     projectNotesLinked: () => ipcRenderer.invoke('project-notes:linked'),
-    projectNotesOpen: (id, manage) => ipcRenderer.invoke('project-notes:open', id, manage === true),
+    projectNotesPerform: (id, action, noteId) => ipcRenderer.invoke('project-notes:perform', id, action, noteId),
   } : {}),
   localStatus: () => ipcRenderer.invoke('local:status'),
   localConfigure: (values) => ipcRenderer.invoke('local:configure', values),

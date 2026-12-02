@@ -377,6 +377,24 @@
       </form>
     </dialog>
 
+    <dialog id="projectNotesDialog" class="modal project-notes-dialog" aria-labelledby="projectNotesTitle">
+      <form method="dialog" id="projectNotesForm">
+        <div class="modal-title">
+          <h3 id="projectNotesTitle">关联备忘录</h3>
+          <button id="closeProjectNotes" type="button" class="icon-button" aria-label="关闭">×</button>
+        </div>
+        <label>搜索已有笔记<input id="projectNotesSearch" type="search" autocomplete="off" placeholder="输入标题或文件夹名称" /></label>
+        <select id="projectNotesChoices" size="5" aria-label="选择要关联的备忘录"></select>
+        <p id="projectNotesStatus" role="status"></p>
+        <div class="project-notes-actions">
+          <button id="projectNotesRefresh" type="button" class="soft-button" hidden>刷新</button>
+          <button id="projectNotesCreate" type="button" class="soft-button">新建同名</button>
+          <button id="projectNotesUnlink" type="button" class="soft-button" hidden>解除关联</button>
+          <button id="projectNotesSubmit" type="submit" class="primary-button" disabled>关联选中笔记</button>
+        </div>
+      </form>
+    </dialog>
+
     <dialog id="scheduleDialog" class="modal schedule-modal">
       <form method="dialog" id="scheduleForm">
         <div class="modal-title">
