@@ -65,6 +65,7 @@ async function chooseLocal(kind) {
 contextBridge.exposeInMainWorld('luma', {
   platform: process.platform,
   ...(process.platform === 'darwin' ? {
+    projectNoteDocument: (id, action, html) => ipcRenderer.invoke('project-note:document', id, action, html),
     projectNotesLinked: () => ipcRenderer.invoke('project-notes:linked'),
     projectNotesPerform: (id, action, noteId) => ipcRenderer.invoke('project-notes:perform', id, action, noteId),
   } : {}),

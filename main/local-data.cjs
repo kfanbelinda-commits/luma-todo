@@ -35,7 +35,7 @@ function createLocalData(home) {
         if (!fs.readFileSync(from).equals(fs.readFileSync(to))) throw new Error('复制校验失败，仍使用原位置');
       }
     }
-    for (const name of ['luma-data.json', 'lifelog.json', 'lifelog-media', 'backups', 'lifelog-imports.json']) {
+    for (const name of ['luma-data.json', 'project-notes.json', 'lifelog.json', 'lifelog-media', 'backups', 'lifelog-imports.json']) {
       if (fs.existsSync(path.join(source, name))) copy(path.join(source, name), path.join(destination, name));
     }
     save({ ...config, storagePath: destination });

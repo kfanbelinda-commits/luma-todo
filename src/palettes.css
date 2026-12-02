@@ -950,3 +950,34 @@ dialog.project-notes-dialog {
   font-size: 12px;
 }
 #projectNotesStatus:empty { display: none; }
+
+dialog.project-note-editor {
+  width: min(620px, calc(100% - 20px));
+  max-height: calc(100% - 20px);
+  padding: 14px;
+}
+.project-note-editor .modal-title h3 { overflow-wrap: anywhere; }
+.project-note-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 8px 0;
+}
+.project-note-toolbar button[hidden],
+.project-note-conflict[hidden] { display: none; }
+.project-note-toolbar .soft-button { padding: 4px 8px; }
+.project-note-body {
+  min-height: clamp(135px, 32vh, 265px);
+  overflow-wrap: anywhere;
+  border: 1px solid var(--action-border);
+  border-radius: 8px;
+  background: var(--action-soft);
+  padding: 12px;
+  line-height: 1.55;
+}
+#projectNoteBody:empty::before { content: "写项目记录…"; color: var(--muted); pointer-events: none; }
+#projectNoteBody:focus { outline: 2px solid var(--action-focus-ring); outline-offset: 1px; }
+.project-note-body ul, .project-note-body ol { padding-inline-start: 24px; }
+.project-note-checkbox { cursor: pointer; }
+.project-note-conflict { margin-top: 10px; }
+#projectNoteAppleVersion { max-height: 150px; min-height: 45px; overflow: auto; margin-top: 4px; }

@@ -723,6 +723,7 @@ function escapeAttribute(value) {
 let projectNotesAvailable = isMac && typeof window.luma?.projectNotesPerform === 'function';
 let linkedProjectNotes = new Set();
 let projectNotesPicker = null;
+let projectNoteEditor;
 
 function renderProjectNoteChoices(picker, preferredId) {
   const choices = $('#projectNotesChoices');
@@ -781,7 +782,7 @@ async function changeProjectNote(action) {
     linkedProjectNotes = new Set(await window.luma.projectNotesPerform(picker.projectId, action, noteId));
     $('#projectNotesDialog').close();
     renderProjects();
-    if (action === 'create') await window.luma.projectNotesPerform(picker.projectId, 'open');
+    projectNoteEditor?.refreshLink();
   } catch (error) {
     if (projectNotesPicker === picker) {
       $('#projectNotesStatus').textContent = error.message.replace(/^.*?Error: /, '');
@@ -794,16 +795,15 @@ async function changeProjectNote(action) {
 }
 
 async function openProjectNote(projectId, manage = false) {
-  const isLinked = linkedProjectNotes.has(projectId);
-  if (isLinked && !manage) {
-    try { await window.luma.projectNotesPerform(projectId, 'open'); }
-    catch (error) { console.warn('无法打开项目备忘录', error); }
-    return;
-  }
-  const dialog = $('#projectNotesDialog');
-  if (dialog.open) return;
   const project = state.projects.find(item => item.id === projectId);
   if (!project) return;
+  if (!manage) {
+    projectNoteEditor?.open(project);
+    return;
+  }
+  const isLinked = linkedProjectNotes.has(projectId);
+  const dialog = $('#projectNotesDialog');
+  if (dialog.open) return;
   const picker = { projectId, items: [], currentId: '', loaded: false, busy: false, saving: false };
   projectNotesPicker = picker;
   $('#projectNotesTitle').textContent = project.name + '的备忘录';
@@ -863,7 +863,7 @@ function renderProjects() {
     group.style.setProperty('--group-color', project.color);
     const title = `<div class="project-title" role="button" tabindex="0" draggable="${!isMac}" aria-expanded="${String(!projectCollapsed)}" title="点击展开或收起，双击编辑分类">${isMac ? '<span class="project-drag-handle no-drag" data-list-drag="project" title="拖动调整分类顺序" aria-hidden="true">⠿</span>' : ''}<span class="project-color-dot" aria-hidden="true"></span><span class="project-name">${escapeAttribute(project.name)}</span><button class="project-collapse" type="button" tabindex="-1" aria-hidden="true"></button></div>`;
     const noteLinked = linkedProjectNotes.has(project.id);
-    const noteAction = noteLinked ? '打开项目备忘录' : '关联项目备忘录';
+    const noteAction = '打开项目笔记';
     const noteButton = `<button class="project-note${noteLinked ? ' is-linked' : ''}" type="button" title="${noteAction}" aria-label="${noteAction} ${escapeAttribute(project.name)}">
       <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 2.5h8a1 1 0 0 1 1 1V11l-2.5 2.5H4a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1Z M5.5 6h5m-5 2.5h4M10.5 13.5V11H13"/></svg>
     </button>`;
@@ -4170,6 +4170,7 @@ function bindEvents() {
   if (projectNotesAvailable) {
     $('#projectNotesAction').hidden = false;
     bindProjectNotesPicker();
+    projectNoteEditor = LumaProjectNoteEditor.create({ pair: id => openProjectNote(id, true) });
   }
   $('#projectNotesAction')?.addEventListener('click', () => {
     const projectId = activeProjectMenuId;

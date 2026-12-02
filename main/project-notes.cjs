@@ -131,4 +131,4 @@ function createProjectNotes({ getLinks, saveLinks, lookupProject, send = callNot
   return { linked, perform };
 }
 
-module.exports = { createProjectNotes, scripts };
+module.exports = { createProjectNotes, scripts, validNoteId };

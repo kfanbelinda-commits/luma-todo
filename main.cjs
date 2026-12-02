@@ -26,7 +26,9 @@ const fs = require('fs');
 const http = require('http');
 const crypto = require('crypto');
 const { execFile } = require('child_process');
-const { createProjectNotes } = require('./main/project-notes.cjs');
+const { createProjectNotes, validNoteId } = require('./main/project-notes.cjs');
+const { createNoteDocuments } = require('./main/project-note-documents.cjs');
+const { appleNoteContent } = require('./main/apple-note-content.cjs');
 const { createLocalData, atomicJson } = require('./main/local-data.cjs');
 
 const DEMO_MODE = !app.isPackaged && process.argv.includes('--demo');
@@ -3138,16 +3140,33 @@ trustedOn('window:hide', () => {
 });
 
 if (IS_MAC) {
+  const lookupProject = id => {
+    if (typeof id !== 'string' || id.length > 200 || id === 'apple-calendar' || id === 'google-calendar') return null;
+    try {
+      const saved = JSON.parse(fs.readFileSync(dataPath(), 'utf8'));
+      return saved.projects.find(project => project?.id === id && typeof project.name === 'string');
+    } catch { return null; }
+  };
   const projectNotes = createProjectNotes({
     getLinks: () => localData.projectNotes(),
     saveLinks: links => localData.configure({ projectNotes: links }),
-    lookupProject: id => {
-      if (id === 'apple-calendar' || id === 'google-calendar') return null;
-      try {
-        const saved = JSON.parse(fs.readFileSync(dataPath(), 'utf8'));
-        return saved.projects.find(project => project?.id === id && typeof project.name === 'string');
-      } catch { return null; }
+    lookupProject,
+  });
+  const noteDocuments = createNoteDocuments({
+    root: localData.root,
+    getAppleId: id => {
+      if (DEMO_MODE) return '';
+      const links = localData.projectNotes();
+      return Object.hasOwn(links, id) && validNoteId(links[id]) ? links[id] : '';
     },
+    apple: appleNoteContent,
+  });
+  trustedHandle('project-note:document', async (_event, id, action, html) => {
+    if (!lookupProject(id)) throw new Error('找不到这个分类。');
+    if (action === 'load') return noteDocuments.view(id);
+    if (action === 'save') return noteDocuments.save(id, html);
+    if (!['enable', 'pause', 'sync', 'keep-local', 'keep-apple'].includes(action)) throw new Error('无效的同步操作。');
+    return noteDocuments.sync(id, action);
   });
   trustedHandle('project-notes:linked', () => DEMO_MODE ? null : projectNotes.linked());
   trustedHandle('project-notes:perform', async (_event, id, action, noteId) => {

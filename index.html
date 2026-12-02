@@ -377,6 +377,37 @@
       </form>
     </dialog>
 
+    <dialog id="projectNoteEditor" class="modal project-note-editor" aria-labelledby="projectNoteTitle">
+      <div class="modal-title">
+        <h3 id="projectNoteTitle">项目笔记</h3>
+        <button id="closeProjectNoteEditor" type="button" class="icon-button" aria-label="关闭">×</button>
+      </div>
+      <div class="project-note-toolbar" role="group" aria-label="笔记格式">
+        <button type="button" class="soft-button" data-note-format="heading" title="标题">标题</button>
+        <button type="button" class="soft-button" data-note-format="bold" title="加粗" aria-label="加粗"><strong>B</strong></button>
+        <button type="button" class="soft-button" data-note-format="dash" title="短横线列表" aria-label="短横线列表">−</button>
+        <button type="button" class="soft-button" data-note-format="insertUnorderedList" title="圆点列表" aria-label="圆点列表">• 列表</button>
+        <button type="button" class="soft-button" data-note-format="check" title="插入复选框" aria-label="插入复选框">☐ 复选框</button>
+        <button type="button" class="soft-button" data-note-format="highlight" title="高亮">高亮</button>
+      </div>
+      <div id="projectNoteBody" class="project-note-body" role="textbox" aria-label="项目笔记正文" aria-multiline="true" contenteditable="false"></div>
+      <div id="projectNoteConflict" class="project-note-conflict" hidden>
+        <strong>Apple 备忘录版本</strong>
+        <div id="projectNoteAppleVersion" class="project-note-body"></div>
+        <div class="project-note-toolbar">
+          <button id="projectNoteKeepLocal" type="button" class="soft-button">使用上面的 Luma 版本</button>
+          <button id="projectNoteKeepApple" type="button" class="soft-button">采用 Apple 版本</button>
+        </div>
+      </div>
+      <p id="projectNoteState" class="local-hint" role="status"></p>
+      <div class="project-note-toolbar">
+        <button id="projectNotePair" type="button" class="soft-button">关联 Apple 备忘录</button>
+        <button id="projectNoteApple" type="button" class="soft-button" hidden>在 Apple 打开</button>
+        <button id="projectNoteSync" type="button" class="primary-button" hidden>启用双向同步</button>
+        <button id="projectNotePause" type="button" class="soft-button" hidden>暂停同步</button>
+      </div>
+    </dialog>
+
     <dialog id="projectNotesDialog" class="modal project-notes-dialog" aria-labelledby="projectNotesTitle">
       <form method="dialog" id="projectNotesForm">
         <div class="modal-title">
@@ -608,6 +639,7 @@
     <script src="src/project-list-drag.js"></script>
     <script src="src/google-state.js"></script>
     <script src="src/private-extensions.js"></script>
+    <script src="src/project-note-editor.js"></script>
     <script src="src/app.js"></script>
     <script src="src/cn-holidays-bind.js"></script>
     <script src="src/local-settings.js"></script>
