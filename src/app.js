@@ -65,6 +65,8 @@ let widgetMode = false;
 let widgetLayout = 'calendar';
 let calendarCursor = new Date();
 calendarCursor.setDate(1);
+let expandedCalendarRow = null;
+let expandedCalendarMonthKey = '';
 let taskDateFilter = null;
 let calendarDetailDate = null;
 let calendarDetailViewMode = 'detail';
@@ -968,6 +970,41 @@ function goToCurrentCalendarMonth() {
   animateCalendarMonth(Math.sign(targetIndex - currentIndex));
 }
 
+function applyExpandedCalendarRowLayout() {
+  const grid = $('#calendarGrid');
+  if (!grid) return;
+  if (expandedCalendarRow == null || expandedCalendarRow < 0 || expandedCalendarRow > 5) {
+    grid.style.gridTemplateRows = '';
+    delete grid.dataset.expandedRow;
+    return;
+  }
+  grid.dataset.expandedRow = String(expandedCalendarRow);
+  const gridHeight = grid.clientHeight;
+  if (!gridHeight) return;
+  const rowCells = [...grid.querySelectorAll(`.calendar-day[data-row="${expandedCalendarRow}"]`)];
+  let neededHeight = 0;
+  for (const cell of rowCells) {
+    const events = cell.querySelector('.day-events');
+    if (events) {
+      events.querySelectorAll('.day-event').forEach((item) => { item.hidden = false; });
+      events.querySelector('.day-overflow')?.remove();
+    }
+    const headerEl = cell.querySelector('.day-heading') || cell.querySelector('.day-number');
+    const spansEl = cell.querySelector('.day-spans');
+    const cellNeeded = (headerEl ? headerEl.offsetHeight : 26)
+      + (spansEl ? spansEl.scrollHeight : 0)
+      + (events ? events.scrollHeight : 0)
+      + 18;
+    if (cellNeeded > neededHeight) neededHeight = cellNeeded;
+  }
+  const maxExpanded = Math.max(160, Math.floor(gridHeight * 0.56));
+  const minExpanded = Math.min(maxExpanded, Math.max(124, Math.round(gridHeight * 0.34)));
+  const expandedHeight = Math.min(maxExpanded, Math.max(minExpanded, Math.ceil(neededHeight)));
+  grid.style.gridTemplateRows = Array.from({ length: 6 }, (_, row) => (
+    row === expandedCalendarRow ? `${expandedHeight}px` : 'minmax(0, 1fr)'
+  )).join(' ');
+}
+
 function fitCalendarCellContent(cell) {
   if (!cell) return;
   const events = cell.querySelector('.day-events');
@@ -976,6 +1013,8 @@ function fitCalendarCellContent(cell) {
   const items = [...events.querySelectorAll('.day-event')];
   items.forEach((item) => { item.hidden = false; });
   events.querySelector('.day-overflow')?.remove();
+
+  if (cell.classList.contains('row-expanded')) return;
 
   let hiddenCount = Number(cell.dataset.hiddenCalendarCount || 0);
   let overflow = null;
@@ -1018,6 +1057,7 @@ function fitCalendarCellContent(cell) {
 }
 
 function fitAllCalendarCells() {
+  applyExpandedCalendarRowLayout();
   document.querySelectorAll('.calendar-day').forEach((cell) => fitCalendarCellContent(cell));
 }
 
@@ -1047,6 +1087,11 @@ function calendarHolidayHeading(dateKey, dayLabel, mark) {
 function renderCalendar() {
   const year = calendarCursor.getFullYear();
   const month = calendarCursor.getMonth();
+  const monthKey = `${year}-${month + 1}`;
+  if (expandedCalendarMonthKey && expandedCalendarMonthKey !== monthKey) {
+    expandedCalendarRow = null;
+  }
+  expandedCalendarMonthKey = monthKey;
   $('#monthTitle').textContent = `${year} 年 ${month + 1} 月`;
   const referenceDate = calendarDetailDate ? fromDateKey(calendarDetailDate) : (taskDateFilter ? fromDateKey(taskDateFilter) : new Date());
   const monthLunar = $('#monthLunar');
@@ -1065,12 +1110,15 @@ function renderCalendar() {
   window.LumaExtensions.ensureRange(toDateKey(start), toDateKey(end));
   const host = $('#calendarGrid');
   host.innerHTML = '';
+  delete host.dataset.hoverRow;
 
   for (let index = 0; index < 42; index += 1) {
     const date = new Date(start);
     date.setDate(start.getDate() + index);
     const key = toDateKey(date);
     const weekdayIndex = index % 7;
+    const rowIndex = Math.floor(index / 7);
+    const isRowExpanded = expandedCalendarRow === rowIndex;
 
     const spanningEvents = state.tasks
       .filter((task) => !task.completed
@@ -1095,7 +1143,7 @@ function renderCalendar() {
       .filter((task) => !isCalendarEvent(task) && task.completed && (task.dueDate || task.completedDate) === key)
       .sort((a, b) => Number(b.updatedAt || 0) - Number(a.updatedAt || 0));
 
-    const visibleSpans = spanningEvents.slice(0, 1);
+    const visibleSpans = isRowExpanded ? spanningEvents : spanningEvents.slice(0, 1);
     const visibleItems = [...singleEvents, ...activeTodos, ...completedTodos];
     const totalCount = spanningEvents.length + visibleItems.length;
     const hiddenCount = Math.max(0, spanningEvents.length - visibleSpans.length);
@@ -1103,9 +1151,10 @@ function renderCalendar() {
 
     const cell = document.createElement('div');
     cell.dataset.date = key;
+    cell.dataset.row = String(rowIndex);
     cell.dataset.hiddenCalendarCount = String(hiddenCount);
     const holidayMark = typeof getCnHolidayMark === 'function' ? getCnHolidayMark(key) : null;
-    cell.className = `calendar-day${date.getMonth() !== month ? ' muted' : ''}${key === dayOffset(0) ? ' today' : ''}${key === calendarDetailDate ? ' selected-date' : ''}${holidayMark?.type === 'off' ? ' holiday-off' : ''}${holidayMark?.type === 'work' ? ' holiday-work' : ''}`;
+    cell.className = `calendar-day${date.getMonth() !== month ? ' muted' : ''}${key === dayOffset(0) ? ' today' : ''}${key === calendarDetailDate ? ' selected-date' : ''}${isRowExpanded ? ' row-expanded' : ''}${holidayMark?.type === 'off' ? ' holiday-off' : ''}${holidayMark?.type === 'work' ? ' holiday-work' : ''}`;
     if (totalCount > 4) cell.classList.add('crowded');
     if (allCalendarItems.some((task) => task.id === highlightedTaskId)) cell.classList.add('focused-date');
 
@@ -1235,7 +1284,7 @@ function renderCalendar() {
     });
     cell.addEventListener('click', () => openCalendarDetail(key));
     cell.addEventListener('dblclick', (event) => {
-      if (event.target.closest('.day-event, .calendar-span-event, .day-overflow')) return;
+      if (event.target.closest('.day-event, .calendar-span-event, .day-overflow, .calendar-row-edge')) return;
       openCalendarTaskDialog(key);
     });
     cell.addEventListener('keydown', (event) => {
@@ -1244,6 +1293,21 @@ function renderCalendar() {
         openCalendarDetail(key);
       }
     });
+    const rowEdge = document.createElement('div');
+    rowEdge.className = `calendar-row-edge${rowIndex === 5 ? ' is-last-row' : ''}`;
+    rowEdge.title = isRowExpanded ? '双击恢复默认行高' : '双击展开这一行';
+    rowEdge.addEventListener('mouseenter', () => { host.dataset.hoverRow = String(rowIndex); });
+    rowEdge.addEventListener('mouseleave', () => {
+      if (host.dataset.hoverRow === String(rowIndex)) delete host.dataset.hoverRow;
+    });
+    rowEdge.addEventListener('click', (event) => { event.stopPropagation(); });
+    rowEdge.addEventListener('dblclick', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      expandedCalendarRow = expandedCalendarRow === rowIndex ? null : rowIndex;
+      renderCalendar();
+    });
+    cell.appendChild(rowEdge);
     host.appendChild(cell);
   }
 
