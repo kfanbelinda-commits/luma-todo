@@ -26,6 +26,7 @@ const fs = require('fs');
 const http = require('http');
 const crypto = require('crypto');
 const { execFile } = require('child_process');
+const { createProjectNotes } = require('./main/project-notes.cjs');
 const { createLocalData, atomicJson } = require('./main/local-data.cjs');
 
 const DEMO_MODE = !app.isPackaged && process.argv.includes('--demo');
@@ -3135,6 +3136,46 @@ trustedOn('window:resize-end', () => {
 trustedOn('window:hide', () => {
   closeToPreference();
 });
+
+if (IS_MAC) {
+  const projectNotes = createProjectNotes({
+    getLinks: () => localData.projectNotes(),
+    saveLinks: links => localData.configure({ projectNotes: links }),
+    lookupProject: id => {
+      if (id === 'apple-calendar' || id === 'google-calendar') return null;
+      try {
+        const saved = JSON.parse(fs.readFileSync(dataPath(), 'utf8'));
+        return saved.projects.find(project => project?.id === id && typeof project.name === 'string');
+      } catch { return null; }
+    },
+    prompt: async (name, linked) => {
+      const buttons = [linked ? '更换为所选笔记' : '关联所选笔记', '新建同名笔记'];
+      const actions = ['selection', 'create'];
+      if (linked) {
+        buttons.push('解除关联');
+        actions.push('unlink');
+      }
+      const cancelId = buttons.length;
+      buttons.push('取消');
+      const { response } = await dialog.showMessageBox(mainWindow, {
+        type: 'none', message: name + '的项目备忘录', buttons, cancelId, defaultId: 0, noLink: true,
+        detail: '关联已有笔记时，先在 Apple 备忘录里点选那篇笔记。也可以在备忘录的默认账户中新建一篇同名笔记。',
+      });
+      return actions[response];
+    },
+    showError: message => dialog.showMessageBox(mainWindow, {
+      type: 'warning', message: '无法操作项目备忘录', detail: message, buttons: ['好'],
+    }),
+  });
+  trustedHandle('project-notes:linked', () => DEMO_MODE ? null : projectNotes.linked());
+  trustedHandle('project-notes:open', async (_event, id, manage) => {
+    if (DEMO_MODE) return [];
+    nativeModalDepth += 1;
+    cancelDesktopAttach();
+    try { return await projectNotes.perform(id, manage === true); }
+    finally { nativeModalDepth -= 1; }
+  });
+}
 
 trustedHandle('local:status', () => localData.status());
 

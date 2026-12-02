@@ -889,3 +889,30 @@ html[data-palette="dusk"] .new-project-button:focus-visible {
   color: #f4ead8;
   background: rgba(228, 194, 122, 0.12);
 }
+
+.project-title-line {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 3px;
+}
+.project-note {
+  display: grid;
+  place-items: center;
+  flex: 0 0 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+  opacity: .65;
+  cursor: pointer;
+}
+.project-note.is-linked { color: var(--group-color); opacity: 1; }
+.project-note:is(:hover, :focus-visible) {
+  color: var(--action-primary-strong);
+  background: var(--action-soft-hover);
+  opacity: 1;
+}
+.project-note:focus-visible { outline: 2px solid var(--action-focus-ring); }

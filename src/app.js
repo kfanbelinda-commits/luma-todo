@@ -720,6 +720,21 @@ function escapeAttribute(value) {
   return String(value).replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 }
 
+let projectNotesAvailable = isMac && typeof window.luma?.projectNotesOpen === 'function';
+let linkedProjectNotes = new Set();
+
+async function openProjectNote(projectId, manage = false) {
+  try {
+    const before = linkedProjectNotes;
+    linkedProjectNotes = new Set(await window.luma.projectNotesOpen(projectId, manage));
+    if (before.size !== linkedProjectNotes.size || [...before].some(id => !linkedProjectNotes.has(id))) {
+      renderProjects();
+    }
+  } catch (error) {
+    console.warn('无法操作项目备忘录', error);
+  }
+}
+
 function renderProjects() {
   const host = $('#projectGroups');
   host.innerHTML = '';
@@ -736,9 +751,15 @@ function renderProjects() {
     group.className = `project-group${projectCollapsed ? ' collapsed' : ''}`;
     group.dataset.projectId = project.id;
     group.style.setProperty('--group-color', project.color);
+    const title = `<div class="project-title" role="button" tabindex="0" draggable="${!isMac}" aria-expanded="${String(!projectCollapsed)}" title="点击展开或收起，双击编辑分类">${isMac ? '<span class="project-drag-handle no-drag" data-list-drag="project" title="拖动调整分类顺序" aria-hidden="true">⠿</span>' : ''}<span class="project-color-dot" aria-hidden="true"></span><span class="project-name">${escapeAttribute(project.name)}</span><button class="project-collapse" type="button" tabindex="-1" aria-hidden="true"></button></div>`;
+    const noteLinked = linkedProjectNotes.has(project.id);
+    const noteAction = noteLinked ? '打开项目备忘录' : '关联项目备忘录';
+    const noteButton = `<button class="project-note${noteLinked ? ' is-linked' : ''}" type="button" title="${noteAction}" aria-label="${noteAction} ${escapeAttribute(project.name)}">
+      <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 2.5h8a1 1 0 0 1 1 1V11l-2.5 2.5H4a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1Z M5.5 6h5m-5 2.5h4M10.5 13.5V11H13"/></svg>
+    </button>`;
     group.innerHTML = `
       <header class="project-header">
-        <div class="project-title" role="button" tabindex="0" draggable="${!isMac}" aria-expanded="${String(!projectCollapsed)}" title="点击展开或收起，双击编辑分类">${isMac ? '<span class="project-drag-handle no-drag" data-list-drag="project" title="拖动调整分类顺序" aria-hidden="true">⠿</span>' : ''}<span class="project-color-dot" aria-hidden="true"></span><span class="project-name">${escapeAttribute(project.name)}</span><button class="project-collapse" type="button" tabindex="-1" aria-hidden="true"></button></div>
+        ${projectNotesAvailable ? `<div class="project-title-line">${title}${noteButton}</div>` : title}
         <div class="project-header-actions">
           <button class="project-more" type="button" aria-label="分类选项 ${escapeAttribute(project.name)}" aria-expanded="${String(activeProjectMenuId === project.id)}" title="分类选项"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="8" r="1.15"/><circle cx="8" cy="8" r="1.15"/><circle cx="12.5" cy="8" r="1.15"/></svg></button>
           <button class="project-add-task" type="button" aria-label="在${escapeAttribute(project.name)}中添加待办" title="添加待办"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" aria-hidden="true"><path d="M4 8h8M8 4v8"/></svg></button>
@@ -772,6 +793,7 @@ function renderProjects() {
 
     const completedList = group.querySelector('.completed-list');
     if (completedList) completed.forEach((task) => completedList.appendChild(taskElement(task)));
+    group.querySelector('.project-note')?.addEventListener('click', () => { void openProjectNote(project.id); });
     const projectTitle = group.querySelector('.project-title');
     const collapseButton = group.querySelector('.project-collapse');
     let projectTitleClickTimer = null;
@@ -4035,6 +4057,12 @@ function bindEvents() {
     }
     renderProjects();
   });
+  if (projectNotesAvailable) $('#projectNotesAction').hidden = false;
+  $('#projectNotesAction')?.addEventListener('click', () => {
+    const projectId = activeProjectMenuId;
+    closeProjectMenu();
+    if (projectNotesAvailable && projectId) void openProjectNote(projectId, true);
+  });
   $('#projectEditAction')?.addEventListener('click', () => {
     const projectId = activeProjectMenuId;
     closeProjectMenu();
@@ -4301,6 +4329,13 @@ function bindEvents() {
 async function init() {
   const saved = await window.luma?.load();
   state = normalizeState(saved);
+  if (projectNotesAvailable) {
+    try {
+      const links = await window.luma.projectNotesLinked();
+      projectNotesAvailable = Array.isArray(links);
+      linkedProjectNotes = new Set(links || []);
+    } catch (error) { console.warn('无法读取项目备忘录关联', error); }
+  }
   widgetLayout = state.settings.widgetLayout || 'calendar';
   collapsedProjects = new Set(state.settings.collapsedProjectIds);
   applyColorMode(state.settings.lightMode);
