@@ -736,6 +736,7 @@ function projectNoteAppearance() {
   return {
     light: theme === 'light', palette,
     fontScale: Number(root.style.getPropertyValue('--luma-font-scale')) || 1,
+    opacity: Number.parseFloat(root.style.getPropertyValue('--panel-opacity')),
     surface: { backgroundColor, backgroundImage, backgroundSize, backgroundRepeat, backgroundPosition, borderColor, borderRadius, boxShadow,
       ink: style.getPropertyValue('--ink').trim(), muted: style.getPropertyValue('--muted').trim() },
   };

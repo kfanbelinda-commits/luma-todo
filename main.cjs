@@ -3183,6 +3183,7 @@ if (IS_MAC) {
       light: value?.light === true,
       palette: ['paper', 'warm', 'dusk'].includes(value?.palette) ? value.palette : '',
       fontScale: [0.84, 0.92, 1, 1.12, 1.24].includes(value?.fontScale) ? value.fontScale : 1,
+      opacity: Number.isFinite(value?.opacity) ? Math.max(0, Math.min(1, value.opacity)) : 0.88,
       surface,
     };
   };

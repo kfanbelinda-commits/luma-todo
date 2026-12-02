@@ -70,6 +70,32 @@
     }
   }
 
+  const completedHighlight = 'luma-completed-note-item';
+  const noteBlock = 'div,p,li,ul,ol,blockquote,h1,h2,h3,h4';
+
+  function paintCompletedItems(host) {
+    if (!CSS.highlights) return;
+    const completed = new Highlight();
+    const walker = document.createTreeWalker(host, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+    let checkedBlock = null;
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      if (node.nodeType === Node.ELEMENT_NODE) {
+        if (node.matches('.project-note-checkbox')) {
+          checkedBlock = node.getAttribute('aria-checked') === 'true' ? node.parentElement.closest(noteBlock) : null;
+        } else if (node.matches(noteBlock + ',br')) {
+          checkedBlock = null;
+        }
+      } else if (checkedBlock && node.data.trim() && !node.parentElement.closest('.project-note-checkbox')
+        && node.parentElement.closest(noteBlock) === checkedBlock) {
+        const range = new Range();
+        range.selectNodeContents(node);
+        completed.add(range);
+      }
+    }
+    CSS.highlights.set(completedHighlight, completed);
+  }
+
   function showHtml(host, html, editable) {
     host.innerHTML = cleanHtml(html);
     compactSpacing(host);
@@ -78,11 +104,19 @@
     const candidates = [];
     while (walker.nextNode()) {
       const text = walker.currentNode;
-      if (/^[☐☑](?:\s|$)/u.test(text.data)) candidates.push(text);
+      if (/[☐☑](?=\s|$)/u.test(text.data)) candidates.push(text);
     }
     for (const text of candidates) {
-      text.replaceWith(checkmark(text.data.startsWith('☑')), document.createTextNode(text.data.slice(1)));
+      const nodes = document.createDocumentFragment();
+      let cursor = 0;
+      for (const match of text.data.matchAll(/[☐☑](?=\s|$)/gu)) {
+        nodes.append(text.data.slice(cursor, match.index), checkmark(match[0] === '☑'));
+        cursor = match.index + 1;
+      }
+      nodes.append(text.data.slice(cursor));
+      text.replaceWith(nodes);
     }
+    paintCompletedItems(host);
   }
 
   function create({ pair }) {
@@ -152,6 +186,7 @@
 
     function changed() {
       if (!session?.doc || content.contentEditable === 'false') return;
+      paintCompletedItems(content);
       session.editVersion++;
       session.dirty = true;
       scheduleSave();
@@ -199,6 +234,7 @@
         session = null;
         dialog.hidden = true;
         content.replaceChildren();
+        CSS.highlights?.delete(completedHighlight);
         byId('projectNoteAppleVersion').replaceChildren();
         if (closeWindow) await window.luma.closeProjectNotePanel();
         return true;

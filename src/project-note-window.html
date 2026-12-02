@@ -3,65 +3,67 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
   <title>Luma Todo 项目笔记</title>
   <link rel="stylesheet" href="project-note-window.css">
 </head>
 <body>
   <main id="projectNoteEditor" class="note-sheet" hidden>
     <div id="projectNoteResize" class="note-resize-edge" role="separator" aria-orientation="vertical" aria-label="调整笔记宽度" tabindex="0" title="拖动调整笔记宽度"></div>
-    <header class="note-topbar">
-      <button id="projectNoteBrowse" type="button" class="note-icon" aria-label="切换项目笔记" title="切换项目笔记" aria-expanded="false" aria-controls="projectNoteNavigator">
-        <span aria-hidden="true" class="notebooks-icon"></span>
-      </button>
-      <div class="note-project-name"><i aria-hidden="true"></i><h1 id="projectNoteTitle">项目笔记</h1></div>
-      <button id="closeProjectNoteEditor" type="button" class="note-icon" aria-label="关闭笔记" title="关闭笔记">×</button>
-    </header>
-    <div class="project-note-toolbar" role="group" aria-label="笔记格式">
-      <button type="button" data-note-format="heading" title="标题" aria-label="标题">Aa</button>
-      <button type="button" data-note-format="bold" title="加粗 ⌘B" aria-label="加粗"><strong>B</strong></button>
-      <span class="toolbar-divider" aria-hidden="true"></span>
-      <button type="button" data-note-format="dash" title="短横线列表" aria-label="短横线列表">−</button>
-      <button type="button" data-note-format="insertUnorderedList" title="圆点列表" aria-label="圆点列表"><span class="bullet-icon" aria-hidden="true"></span></button>
-      <button type="button" data-note-format="check" title="插入复选框" aria-label="插入复选框">☐</button>
-      <button type="button" data-note-format="highlight" title="高亮" aria-label="高亮"><span class="highlight-icon" aria-hidden="true">A</span></button>
-      <select id="projectNoteFontSize" aria-label="笔记字号" title="笔记字号">
-        <option value="">跟随待办</option>
-        <option value="12">12</option>
-        <option value="14">14</option>
-        <option value="16">16</option>
-        <option value="18">18</option>
-        <option value="20">20</option>
-      </select>
-    </div>
-    <div class="note-page">
-      <div id="projectNoteBody" class="project-note-body" role="textbox" aria-label="项目笔记正文" aria-multiline="true" contenteditable="false"></div>
-      <div id="projectNoteConflict" class="project-note-conflict" hidden>
-        <strong>Apple 备忘录版本</strong>
-        <div id="projectNoteAppleVersion" class="project-note-body"></div>
-        <div class="project-note-toolbar">
-          <button id="projectNoteKeepLocal" type="button" class="soft-button">使用上面的 Luma 版本</button>
-          <button id="projectNoteKeepApple" type="button" class="soft-button">采用 Apple 版本</button>
+    <div class="note-paper">
+      <header class="note-topbar">
+        <button id="projectNoteBrowse" type="button" class="note-icon" aria-label="切换项目笔记" title="切换项目笔记" aria-expanded="false" aria-controls="projectNoteNavigator">
+          <span aria-hidden="true" class="notebooks-icon"></span>
+        </button>
+        <div class="note-project-name"><i aria-hidden="true"></i><h1 id="projectNoteTitle">项目笔记</h1></div>
+        <button id="closeProjectNoteEditor" type="button" class="note-icon" aria-label="关闭笔记" title="关闭笔记">×</button>
+      </header>
+      <div class="project-note-toolbar" role="group" aria-label="笔记格式">
+        <button type="button" data-note-format="heading" title="标题" aria-label="标题">Aa</button>
+        <button type="button" data-note-format="bold" title="加粗 ⌘B" aria-label="加粗"><strong>B</strong></button>
+        <span class="toolbar-divider" aria-hidden="true"></span>
+        <button type="button" data-note-format="dash" title="短横线列表" aria-label="短横线列表">−</button>
+        <button type="button" data-note-format="insertUnorderedList" title="圆点列表" aria-label="圆点列表"><span class="bullet-icon" aria-hidden="true"></span></button>
+        <button type="button" data-note-format="check" title="插入复选框" aria-label="插入复选框">☐</button>
+        <button type="button" data-note-format="highlight" title="高亮" aria-label="高亮"><span class="highlight-icon" aria-hidden="true">A</span></button>
+        <select id="projectNoteFontSize" aria-label="笔记字号" title="笔记字号">
+          <option value="">跟随待办</option>
+          <option value="12">12</option>
+          <option value="14">14</option>
+          <option value="16">16</option>
+          <option value="18">18</option>
+          <option value="20">20</option>
+        </select>
+      </div>
+      <div class="note-page">
+        <div id="projectNoteBody" class="project-note-body" role="textbox" aria-label="项目笔记正文" aria-multiline="true" contenteditable="false"></div>
+        <div id="projectNoteConflict" class="project-note-conflict" hidden>
+          <strong>Apple 备忘录版本</strong>
+          <div id="projectNoteAppleVersion" class="project-note-body"></div>
+          <div class="project-note-toolbar">
+            <button id="projectNoteKeepLocal" type="button" class="soft-button">使用上面的 Luma 版本</button>
+            <button id="projectNoteKeepApple" type="button" class="soft-button">采用 Apple 版本</button>
+          </div>
         </div>
       </div>
+      <footer class="note-footer">
+        <p id="projectNoteState" role="status"></p>
+        <button id="projectNotePairInitial" type="button" class="note-action" hidden>关联 Apple 备忘录</button>
+        <button id="projectNoteSync" type="button" class="note-action" hidden>启用同步</button>
+        <details class="note-more">
+          <summary class="note-icon" aria-label="同步设置" title="同步设置">···</summary>
+          <div>
+            <button id="projectNotePair" type="button">关联 Apple 备忘录</button>
+            <button id="projectNoteApple" type="button" hidden>在 Apple 备忘录打开</button>
+            <button id="projectNotePause" type="button" hidden>暂停同步</button>
+          </div>
+        </details>
+      </footer>
+      <section id="projectNoteNavigator" class="note-navigator" aria-label="项目笔记列表" hidden>
+        <label><span class="sr-only">搜索项目笔记</span><input id="projectNoteSearch" type="search" placeholder="搜索项目笔记" autocomplete="off"></label>
+        <div id="projectNoteEntries"></div>
+      </section>
     </div>
-    <footer class="note-footer">
-      <p id="projectNoteState" role="status"></p>
-      <button id="projectNotePairInitial" type="button" class="note-action" hidden>关联 Apple 备忘录</button>
-      <button id="projectNoteSync" type="button" class="note-action" hidden>启用同步</button>
-      <details class="note-more">
-        <summary class="note-icon" aria-label="同步设置" title="同步设置">···</summary>
-        <div>
-          <button id="projectNotePair" type="button">关联 Apple 备忘录</button>
-          <button id="projectNoteApple" type="button" hidden>在 Apple 备忘录打开</button>
-          <button id="projectNotePause" type="button" hidden>暂停同步</button>
-        </div>
-      </details>
-    </footer>
-    <section id="projectNoteNavigator" class="note-navigator" aria-label="项目笔记列表" hidden>
-      <label><span class="sr-only">搜索项目笔记</span><input id="projectNoteSearch" type="search" placeholder="搜索项目笔记" autocomplete="off"></label>
-      <div id="projectNoteEntries"></div>
-    </section>
   </main>
 
     <dialog id="projectNotesDialog" class="modal project-notes-dialog" aria-labelledby="projectNotesTitle">

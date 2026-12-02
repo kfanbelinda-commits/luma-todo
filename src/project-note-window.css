@@ -20,7 +20,7 @@
   --accent: #b0c3b5;
   --accent-wash: #303a33;
 }
-:root[data-theme="light"][data-palette="warm"] { --paper: #fbf7ec; --line: #e9dfcb; --hover: #f0e8d8; }
+
 * { box-sizing: border-box; }
 html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
 [hidden] { display: none !important; }
@@ -34,8 +34,6 @@ button:focus-visible, summary:focus-visible, input:focus-visible, select:focus-v
 button, summary { -webkit-app-region: no-drag; }
 .note-sheet {
   position: relative;
-  display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr) auto;
   width: 100%;
   height: 100%;
   overflow: hidden;
@@ -48,6 +46,14 @@ button, summary { -webkit-app-region: no-drag; }
   border: 1px solid var(--note-panel-borderColor, var(--line));
   border-radius: var(--note-panel-borderRadius, 16px);
   box-shadow: var(--note-panel-boxShadow, none);
+}
+.note-paper {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
 }
 .note-topbar {
   display: flex;
@@ -137,6 +143,11 @@ button, summary { -webkit-app-region: no-drag; }
 .project-note-body :is(ul, ol) { margin: 4px 0 10px; padding-inline-start: 19px; }
 .project-note-body li + li { margin-top: 3px; }
 .project-note-checkbox { color: var(--accent); cursor: pointer; }
+.project-note-body::highlight(luma-completed-note-item) {
+  color: var(--muted);
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
 .project-note-conflict { margin-top: 14px; padding: 10px; border: 1px solid var(--line); border-radius: 8px; }
 #projectNoteAppleVersion { margin: 6px 0; max-height: 165px; overflow: auto; }
 .note-footer {
@@ -273,4 +284,91 @@ button, summary { -webkit-app-region: no-drag; }
 @media (max-width: 285px) {
   .project-note-toolbar { gap: 1px; padding-inline: 10px; }
   .project-note-toolbar button { width: 25px; }
+}
+
+/* Looseleaf notebook composition: a cloth cover, two paper edges and a ruled writing page. */
+:root[data-theme="light"][data-palette="warm"] {
+  --paper: #fcf7eb;
+  --line: #d8c9af;
+  --hover: #f3e8cf;
+  --accent: #794a32;
+  --accent-wash: #f4e2bd;
+  --note-rule-step: calc(var(--note-font-size, 14px) * 1.62);
+}
+:root[data-theme="light"][data-palette="warm"] .note-sheet {
+  padding: 5px 8px 8px 12px;
+  border: 1px solid rgba(119, 88, 60, calc(.40 * min(1, var(--note-opacity, .88) * 4)));
+  border-radius: 14px;
+  background:
+    linear-gradient(143deg, rgba(255, 239, 211, calc(.35 * var(--note-opacity, .88))), transparent 55%,
+      rgba(113, 76, 48, calc(.17 * var(--note-opacity, .88)))),
+    repeating-linear-gradient(90deg, rgba(255, 250, 232, calc(.10 * var(--note-opacity, .88))) 0 1px, transparent 1px 3px),
+    rgba(190, 159, 125, var(--note-opacity, .88));
+  box-shadow: inset 0 1px 0 rgba(255, 248, 234, calc(.50 * var(--note-opacity, .88)));
+}
+:root[data-theme="light"][data-palette="warm"] .note-paper {
+  border: 1px solid rgba(123, 97, 65, calc(.30 * var(--note-opacity, .88)));
+  border-radius: 7px 6px 7px 6px;
+  background:
+    linear-gradient(180deg, rgba(255, 253, 247, calc(.62 * var(--note-opacity, .88))),
+      rgba(244, 234, 214, calc(.34 * var(--note-opacity, .88)))) center / 100% 100% no-repeat,
+    url("warm-assets/ll-mulberry-paper.svg") 0 0 / 220px 220px repeat,
+    rgba(251, 245, 230, var(--note-opacity, .88));
+  box-shadow:
+    2px 2px 0 rgba(249, 234, 207, var(--note-opacity, .88)),
+    3px 3px 0 rgba(145, 111, 73, calc(.33 * var(--note-opacity, .88))),
+    5px 5px 0 rgba(239, 225, 198, var(--note-opacity, .88)),
+    inset 4px 0 7px -6px #8f6c48;
+}
+:root[data-theme="light"][data-palette="warm"] .note-paper::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: 29px auto 28px -8px;
+  width: 13px;
+  pointer-events: none;
+  opacity: var(--note-opacity, .88);
+  background:
+    radial-gradient(ellipse at 10px 8px, #7c5a3c 0 1.35px, #dac19c 1.55px 2.3px, transparent 2.55px)
+      0 0 / 100% 48px repeat-y,
+    radial-gradient(ellipse at 3px 10px, #805f45 0 1.1px, transparent 1.6px)
+      0 0 / 100% 48px repeat-y,
+    repeating-linear-gradient(to bottom, transparent 0 8px, #a2825d 8px 9px, #e6cfac 9px 10px, transparent 10px 48px)
+      3px 0 / 7px 100% no-repeat;
+}
+:root[data-theme="light"][data-palette="warm"] .note-topbar {
+  border-radius: 7px 6px 0 0;
+}
+:root[data-theme="light"][data-palette="warm"] .note-project-name h1 {
+  background: linear-gradient(97deg, transparent, rgba(226, 181, 78, .46) 11% 91%, transparent) 0 88% / 100% 5px no-repeat;
+}
+:root[data-theme="light"][data-palette="warm"] :is(.note-topbar, .note-paper > .project-note-toolbar, .note-footer) {
+  background-color: rgba(253, 248, 236, calc(.25 * var(--note-opacity, .88)));
+}
+:root[data-theme="light"][data-palette="warm"] :is(.note-icon, .project-note-toolbar button, #projectNoteFontSize, .note-action) {
+  border-radius: 4px;
+}
+:root[data-theme="light"][data-palette="warm"] .note-page {
+  padding-left: 30px;
+  background:
+    linear-gradient(rgba(170, 92, 70, .22), rgba(170, 92, 70, .22)) 19px 0 / 1px 100% no-repeat,
+    repeating-linear-gradient(to bottom, transparent 0 calc(var(--note-rule-step) - 1px),
+      rgba(162, 135, 97, .17) calc(var(--note-rule-step) - 1px) var(--note-rule-step)) 20px 9px / calc(100% - 32px) 100% no-repeat;
+}
+:root[data-theme="light"][data-palette="warm"] .note-footer::before {
+  content: "";
+  flex: 0 0 24px;
+  height: 24px;
+  background: url("warm-assets/ll-boil-acorns.svg") 0 0 / 72px 24px no-repeat;
+}
+:root[data-theme="light"][data-palette="warm"] .project-note-checkbox {
+  display: inline-block;
+  width: .93em;
+  height: .93em;
+  vertical-align: -.06em;
+  color: transparent;
+  background: url("warm-assets/ll-check-rest.svg") center / contain no-repeat;
+}
+:root[data-theme="light"][data-palette="warm"] .project-note-checkbox[aria-checked="true"] {
+  background-image: url("warm-assets/ll-check-done.svg");
 }

@@ -204,6 +204,7 @@ function applyNoteAppearance(appearance) {
   noteHost.dataset.theme = light ? 'light' : 'dark';
   noteHost.dataset.palette = palette;
   fontScale = appearance.fontScale || 1;
+  noteHost.style.setProperty('--note-opacity', String(appearance.opacity ?? 0.88));
   for (const name of ['backgroundColor', 'backgroundImage', 'backgroundSize', 'backgroundRepeat', 'backgroundPosition',
     'borderColor', 'borderRadius', 'boxShadow']) {
     noteHost.style.setProperty('--note-panel-' + name, surface?.[name] || '');
