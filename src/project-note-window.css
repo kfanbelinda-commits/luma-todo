@@ -8,6 +8,8 @@
   --accent: #566b60;
   --accent-wash: #eef2ec;
   --project-color: #688476;
+  --note-item-gap: 4px;
+  --popover-shadow: 0 8px 22px rgba(24, 22, 18, .12);
   font: 13px/1.5 Inter, -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
 }
 :root[data-theme="dark"] {
@@ -19,6 +21,7 @@
   --hover: #313239;
   --accent: #b0c3b5;
   --accent-wash: #303a33;
+  --popover-shadow: 0 10px 26px rgba(0, 0, 0, .42);
 }
 
 * { box-sizing: border-box; }
@@ -90,10 +93,14 @@ button, summary { -webkit-app-region: no-drag; }
   background: transparent;
   color: var(--muted);
   line-height: 1;
+  transition: background-color 140ms ease, color 140ms ease;
 }
 .note-icon:hover, .project-note-toolbar button:hover, .note-icon[aria-expanded="true"] {
   background: var(--hover);
   color: var(--ink);
+}
+.note-icon:active, .project-note-toolbar button:active {
+  transform: scale(.96);
 }
 #closeProjectNoteEditor { font-size: 20px; font-weight: 350; }
 .notebooks-icon {
@@ -134,14 +141,17 @@ button, summary { -webkit-app-region: no-drag; }
 }
 .project-note-body { flex: 1; font-size: var(--note-font-size, 14px); line-height: 1.62; overflow-wrap: anywhere; outline: none; }
 #projectNoteBody:empty::before { content: "写项目记录…"; color: var(--muted); pointer-events: none; }
-.project-note-body :is(h1, h2, h3, h4) { font-weight: 670; line-height: 1.35; margin: 14px 0 5px; }
+.project-note-body :is(h1, h2, h3, h4) { font-weight: 670; line-height: 1.35; margin: 14px 0 var(--note-item-gap); }
 .project-note-body h1 { font-size: 1.57em; }
 .project-note-body h2 { font-size: 1.21em; }
 .project-note-body h3, .project-note-body h4 { font-size: 1.07em; }
+.project-note-body :is(p, div, ul, ol, blockquote) { margin: 0; }
+.project-note-body :is(ul, ol) { padding-inline-start: 20px; }
+.project-note-body :is(p, div, ul, ol, blockquote) + :is(p, div, ul, ol, blockquote),
+.project-note-body li + li {
+  margin-top: var(--note-item-gap);
+}
 .project-note-body :first-child { margin-top: 0; }
-.project-note-body p { margin: 0 0 7px; }
-.project-note-body :is(ul, ol) { margin: 4px 0 10px; padding-inline-start: 20px; }
-.project-note-body li + li { margin-top: 3px; }
 .project-note-body :is(div, p):has(> .project-note-checkbox:first-child) {
   padding-inline-start: 20px;
   text-indent: -20px;
@@ -154,10 +164,22 @@ button, summary { -webkit-app-region: no-drag; }
   display: inline-block;
   width: 15px;
   margin-right: 1px;
+  border-radius: 3px;
   text-align: center;
   text-indent: 0;
   color: var(--accent);
   cursor: pointer;
+}
+.project-note-checkbox:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.project-note-body :is(mark, span[style*="background-color"]) {
+  border-radius: 2px;
+  padding: 0 2px;
+}
+:root[data-theme="dark"] .project-note-body :is(mark, span[style*="background-color"]) {
+  color: #25241f;
 }
 .project-note-body::highlight(luma-completed-note-item) {
   color: var(--muted);
@@ -185,8 +207,8 @@ button, summary { -webkit-app-region: no-drag; }
   overflow-wrap: anywhere;
 }
 .note-action {
-  min-height: 25px;
-  padding: 2px 7px;
+  min-height: 26px;
+  padding: 2px 8px;
   border: none;
   border-radius: 6px;
   color: var(--accent);
@@ -194,7 +216,11 @@ button, summary { -webkit-app-region: no-drag; }
   font-size: 11px;
   font-weight: 620;
   white-space: nowrap;
+  transition: filter 140ms ease, transform 140ms ease;
 }
+.note-action:hover { filter: brightness(.95); }
+:root[data-theme="dark"] .note-action:hover { filter: brightness(1.12); }
+.note-action:active { transform: scale(.97); }
 .note-action-warn {
   color: #9a5b13;
   background: rgba(226, 169, 76, .20);
@@ -212,7 +238,7 @@ button, summary { -webkit-app-region: no-drag; }
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--paper);
-  box-shadow: 0 8px 22px #0002;
+  box-shadow: var(--popover-shadow);
 }
 .note-more[open] > div { bottom: calc(100% + 3px); right: 8px; min-width: 144px; }
 .note-more button, #projectNoteEntries button {
@@ -397,4 +423,13 @@ button, summary { -webkit-app-region: no-drag; }
 }
 :root[data-theme="light"][data-palette="warm"] .project-note-checkbox[aria-checked="true"] {
   background-image: url("warm-assets/ll-check-done.svg");
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .note-icon, .project-note-toolbar button, .note-action {
+    transition: none;
+  }
+  .note-icon:active, .project-note-toolbar button:active, .note-action:active {
+    transform: none;
+  }
 }
