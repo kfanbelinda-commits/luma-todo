@@ -195,6 +195,14 @@ button, summary { -webkit-app-region: no-drag; }
   font-weight: 620;
   white-space: nowrap;
 }
+.note-action-warn {
+  color: #9a5b13;
+  background: rgba(226, 169, 76, .20);
+}
+:root[data-theme="dark"] .note-action-warn {
+  color: #f0c274;
+  background: rgba(240, 194, 116, .16);
+}
 .note-more summary { cursor: pointer; list-style: none; font-weight: 700; }
 .note-more summary::-webkit-details-marker { display: none; }
 .note-more[open] > div, .note-navigator {

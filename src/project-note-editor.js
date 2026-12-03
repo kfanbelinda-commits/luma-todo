@@ -125,21 +125,31 @@
     const status = byId('projectNoteState');
     let session = null;
     let timer;
+    let conflictExpanded = false;
 
     function paint(doc) {
       if (!session) return;
       session.doc = doc;
+      if (!doc.conflict) conflictExpanded = false;
       byId('projectNoteSync').hidden = !doc.linked;
       byId('projectNoteSync').textContent = doc.enabled ? '同步' : '启用同步';
       byId('projectNotePairInitial').hidden = doc.linked;
       byId('projectNotePause').hidden = !doc.enabled;
       byId('projectNoteApple').hidden = !doc.linked;
       byId('projectNotePair').textContent = doc.linked ? '更换关联' : '关联 Apple 备忘录';
+      const conflictToggle = byId('projectNoteConflictToggle');
+      if (conflictToggle) {
+        conflictToggle.hidden = !doc.conflict;
+        conflictToggle.textContent = conflictExpanded ? '收起冲突' : '查看冲突';
+      }
       const conflict = byId('projectNoteConflict');
-      conflict.hidden = !doc.conflict;
-      if (doc.conflict) showHtml(byId('projectNoteAppleVersion'), doc.conflict.appleHtml, false);
+      const showConflict = Boolean(doc.conflict && conflictExpanded);
+      conflict.hidden = !showConflict;
+      if (showConflict) showHtml(byId('projectNoteAppleVersion'), doc.conflict.appleHtml, false);
       else byId('projectNoteAppleVersion').replaceChildren();
-      status.textContent = doc.status || (doc.enabled ? '双向同步已开启' : '保存在这台 Mac 上');
+      status.textContent = doc.conflict
+        ? 'Apple 备忘录也有修改（可点右侧查看）'
+        : (doc.status || (doc.enabled ? '双向同步已开启' : '保存在这台 Mac 上'));
     }
 
     function handleError(error) {
@@ -562,8 +572,14 @@
     byId('closeProjectNoteEditor').addEventListener('click', () => { void close(); });
     byId('projectNoteSync').addEventListener('click', () => { void run(session?.doc.enabled ? 'sync' : 'enable'); });
     byId('projectNotePause').addEventListener('click', () => { void run('pause'); });
-    byId('projectNoteKeepLocal').addEventListener('click', () => { void run('keep-local'); });
-    byId('projectNoteKeepApple').addEventListener('click', () => { void run('keep-apple'); });
+    byId('projectNoteConflictToggle')?.addEventListener('click', () => {
+      if (!session?.doc?.conflict) return;
+      conflictExpanded = !conflictExpanded;
+      paint(session.doc);
+      if (conflictExpanded) byId('projectNoteConflict')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
+    byId('projectNoteKeepLocal').addEventListener('click', () => { conflictExpanded = false; void run('keep-local'); });
+    byId('projectNoteKeepApple').addEventListener('click', () => { conflictExpanded = false; void run('keep-apple'); });
     for (const id of ['projectNotePair', 'projectNotePairInitial']) {
       byId(id).addEventListener('click', () => {
         dialog.querySelector('.note-more').open = false;
@@ -577,7 +593,7 @@
       if (session?.doc?.enabled && !session.doc.conflict && document.activeElement !== content) void run('sync');
     }
     window.addEventListener('focus', () => {
-      if (session?.doc?.enabled && !session.doc.conflict && !session.dirty) void run('sync');
+      if (session?.doc?.enabled && !session.doc.conflict && !session.dirty && document.activeElement !== content) void run('sync');
     });
     content.addEventListener('blur', () => {
       if (session?.doc?.enabled && !session.doc.conflict) scheduleSave();
@@ -588,6 +604,7 @@
       async open(project) {
         if (session?.id === project.id) return true;
         if (session && !await close(false)) return false;
+        conflictExpanded = false;
         session = { id: project.id, editVersion: 0, dirty: false };
         byId('projectNoteTitle').textContent = project.name;
         document.title = project.name + ' · 项目笔记';
